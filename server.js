@@ -755,6 +755,7 @@ function createRazorpayGateway(env=process.env,fetchImpl=globalThis.fetch) {
   if(!response.ok){
    const details={providerStatus:response.status,operation};
    const meta=data?.error, desc=String(meta?.description||'');
+   console.error('Razorpay rejected:', operation, response.status, meta?.code, meta?.field, meta?.reason, desc);
    if(response.status===401||/authentication failed|invalid api key|api key (?:provided )?is invalid|invalid key id|invalid credentials/i.test(desc))
     throw upstreamError(502,'RAZORPAY_AUTH','Razorpay rejected the credentials. Check that the key ID and secret are from the same account and mode.',details);
    if(response.status===403||/account.{0,24}(?:not activated|disabled|suspended)|not authorised|not authorized|permission denied|access denied|kyc/i.test(desc))
