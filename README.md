@@ -1,0 +1,100 @@
+# Find Your Artist
+
+One Node/Express app. Start at `server.js`; all 25 UI pages, the original branding and the styles are in `public/`. The app serves them and `/api` from the same origin. It uses MongoDB Atlas through Mongoose's connection and MongoDB transactions for booking integrity, Razorpay Standard Checkout for the advance, Nodemailer/Gmail for booking emails, ImageKit for partner photos and OpenFreeMap and Leaflet-compatible map providers for service-address pins.
+
+## Start on Windows
+
+Extract the whole ZIP. Open PowerShell in the folder with `server.js` and use Node.js 22.12+ (22 or 24 LTS).
+
+```powershell
+npm ci --omit=dev
+Copy-Item .env.example .env
+notepad .env
+```
+
+For basic account and admin functions, fill in `MONGODB_URI` (an Atlas database user's URI), keep or set `MONGODB_DB`, and set a one-time `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, and `ADMIN_PASSWORD` (at least 10 characters; use a strong unique password). Allow your current IP in Atlas for local testing. MongoDB must be Atlas or a **replica set** for transactions; a standalone local server will not support booking writes.
+
+```powershell
+npm run create-admin
+npm start
+```
+
+Open **http://localhost:3000/login.html**. Remove the admin bootstrap variables from `.env` after creating the account. Customer registration is on `public/register.html`; the sign-in page links to it. A normal sign-in opens the account’s profile. Admins create partner accounts from the existing Partners screen. Do not copy an earlier UI folder over `public/`; it does not contain the API integration.
+
+## Configure integrations
+
+| Integration | Environment / setup |
+| --- | --- |
+| App | `PORT`, `APP_ORIGIN`, `NODE_ENV`. `APP_ORIGIN` must exactly match the address used in the browser. For public access set `NODE_ENV=production` and an HTTPS origin. Set `TRUST_PROXY_HOPS` only to match the real trusted proxy count. |
+| MongoDB | `MONGODB_URI`, `MONGODB_DB`. Use a least-privilege database user and a restricted IP access list. Retain database backups before taking money. |
+| Razorpay | `RAZORPAY_MODE=test`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. Start with matching test-mode keys and enable automatic capture. On your public HTTPS test deployment configure `POST /api/razorpay/webhook` for `payment.captured`, `refund.created`, `refund.processed`, and `refund.failed`. The webhook secret is set separately in Razorpay. Never put the key secret or webhook secret in JavaScript under `public/`. |
+| Gmail | `GMAIL_USER`, `GMAIL_APP_PASSWORD`. Optional. Test-mode confirmations are delivered only to the configured Gmail inbox; live confirmations go to the booking customer. See the Gmail setup below. |
+| ImageKit | `IMAGEKIT_PRIVATE_KEY` for uploading profile/portfolio photos. Only asset URLs and file IDs are stored in MongoDB. The server validates and re-encodes images before upload. |
+| Customer-facing support | Add the two approved public numbers as `tel:` links in the `booking-support` template in `public/book.html` and `public/booking.html`. Keep the numbers in sync. The same booking markup appears in the downloadable receipt. No placeholder numbers are published. |
+| Map tiles | `MAP_PROVIDER=openfreemap` (default) uses a key-free OpenFreeMap map with attribution. `MAP_PROVIDER=osm` uses attributed OpenStreetMap tiles with a browser referrer. If your origin is denied or the service is unavailable, configure `MAP_PROVIDER=maptiler` and an origin-restricted `MAPTILER_PUBLIC_KEY` on a plan that permits your website and raster tile usage. Map keys published to the browser must be intended for public use. `MAP_PROVIDER=off` uses the coordinates fallback. |
+
+[Razorpay webhook setup](https://razorpay.com/docs/webhooks) documents delivery and retry behaviour.
+
+Without payment keys the booking request fails closed, with no charge. With test keys, verify captures, duplicate webhook delivery, expiry, late capture and refunds before switching to live keys. Without an ImageKit key the profile still works without photos, but upload is disabled at the server.
+
+## Razorpay test → live checklist
+
+1. Use `RAZORPAY_MODE=test`, keys starting with `rzp_test_`, and a **separate test database**. On a hosted HTTPS test origin, run a full test booking, check the captured payment and webhook success in the Dashboard, then run a test refund. Test card details come from Razorpay's test-mode docs.
+2. Complete merchant activation/KYC and verify the website domain with Razorpay as required. In **Live Mode**, enable **automatic capture** and create the live webhook `https://YOUR-DOMAIN/api/razorpay/webhook`. Select `payment.captured`, `refund.created`, `refund.processed`, and `refund.failed`, and configure a distinct live webhook secret. Do not reuse the test webhook credentials.
+3. In the deployed environment set `NODE_ENV=production`, `APP_ORIGIN=https://YOUR-DOMAIN`, `RAZORPAY_MODE=live`, the matching `rzp_live_` key ID and corresponding secret, and the live webhook secret. Use a clean production `MONGODB_DB`, bootstrap its admin and add real partner data. Test bookings must not be copied into production; the app refuses live startup if it detects test payment orders. Restart. Run `npm run payments:verify` from the deployed app environment. It checks API authentication without creating an order or charge. Verify webhook delivery separately from the Razorpay Dashboard.
+4. Do an authorized live booking and verify its capture, confirmation and webhook delivery in both the website and the Dashboard before opening to customers. When checkout is still pending, the booking page checks the provider through the backend; browser messages alone cannot mark it paid. A logged-in customer must own the booking to request reconciliation. No live payment has been run as part of this package.
+
+Official references: [Razorpay Standard Checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/), [webhook signature and secret rotation](https://razorpay.com/docs/webhooks/validate-test/), [Razorpay test/live guidance](https://razorpay.com/docs/payments/route/faqs).
+
+### If checkout returns HTTP 502
+
+`POST /api/bookings` creates the Razorpay order before the payment window opens. The booking page shows a safe error code and reference now, and the server log shows the provider HTTP status when available. Keep your key secret and webhook secret private; do not paste your `.env` file or raw provider response.
+
+- **RAZORPAY_AUTH:** In the same folder where you start the app, run `npm run payments:verify`. Use a matching key ID and key secret for `RAZORPAY_MODE` and restart the app after changing them.
+- **RAZORPAY_ACCESS:** Check that the Razorpay account can create orders in the selected mode. On localhost, use Test Mode; live mode requires the deployed HTTPS origin.
+- **RAZORPAY_RECEIPT / RAZORPAY_ORDER_MISMATCH:** Share the code and error reference with support. Razorpay gets a separate unique receipt reference so restoring a database or resetting test booking numbers cannot reuse the provider reference.
+- **RAZORPAY_REQUEST_REJECTED** during **check_credentials**: Razorpay rejected the read-only Orders request, so no booking data or amount was involved. Check that both values come from the same mode and account; if the error persists with a matching pair, give Razorpay support the command, HTTP status, and approximate time (never your key secret).
+- If `payments:verify` passes but checkout still fails, send the error code/reference and the matching console line, not secrets. The read-only check does not create an order or verify webhook delivery.
+
+## Set up a personal Gmail sender
+
+1. Turn on **2-Step Verification** for the intended Gmail account in Google Account security. Open [Google App Passwords](https://myaccount.google.com/apppasswords), create one named **Find Your Artist**, and copy the 16-character App Password into `.env`. Do not use your normal Google password or put credentials in the public folder. If App Passwords are unavailable on the account, follow [Google's account eligibility guidance](https://support.google.com/accounts/answer/185833); do not disable account protection just to enable SMTP.
+2. Set `GMAIL_USER` to the Gmail address and `GMAIL_APP_PASSWORD` to the generated password (spaces are accepted and stripped). Restart the server after changing either value. The authenticated Gmail address is the sender and reply-to address.
+3. Run `npm run mail:verify` to check SMTP login without sending. Run `npm run mail:test` if you want to send a test email **only to your own configured inbox**. Neither command needs MongoDB or Razorpay. Check port 465 egress on the actual deployment if local SMTP works but hosted SMTP does not.
+4. Test another payment in Razorpay Test Mode. The confirmed booking queues a `[TEST]` email to your own inbox only. In Live Mode, customer booking emails are queued after verified capture and confirmation. No email goes out merely for starting checkout. A mail failure never reverses a payment or booking.
+
+The MongoDB outbox stores the send state and retries transient failures with a delay. Run `npm run mail:retry` to process due messages after a failure. For unattended retries on a host that supports scheduled commands, run it from the app folder about every five minutes using that app's environment. No dedicated process is required. Gmail acceptance does not guarantee inbox placement; if delivery stalls, check spam, the hosting mail policy, and the SMTP result. For a customer-facing launch I recommend a dedicated business inbox, because customers see and can reply to the sender address. See [Nodemailer's Gmail notes](https://nodemailer.com/usage/using-gmail).
+
+## Maps and slot troubleshooting
+
+- Restart after upgrading. The supplied screenshot showed the tile provider returning HTTP 403. The prior app response suppressed the browser referrer. The default now uses the separate [OpenFreeMap service](https://openfreemap.org/quick_start/) without a key. If you prefer the optional OpenStreetMap raster layer, the code sends the origin on tile requests and does not render blocked error tiles. If your site still receives a 403, do not proxy or retry around it; use an authorized map provider or the coordinates fallback. Follow the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/) and [MapTiler public-key origin controls](https://docs.maptiler.com/guides/developer/credentials/api-key/).
+- On Find Artists, browse Pune artists or click **Find artists near you** and allow location access. The directory shows artists who cover the device location, closest first, with no map or PIN required. If access is denied, browse by artist name, service, or area. Use your location only if the appointment will take place there. A successful nearby search carries the location in the same tab to booking, where the customer can adjust the service location and enter the required six-digit PIN. On Admin → Partners → Add/Edit, clicking the map fills the partner’s base coordinates. Coordinates can still be typed if imagery is unavailable.
+- Checkout opens the next day with a bookable slot for the selected address, even when today is closed or too close to the appointment. A manually selected unavailable day explains whether the issue is working days, time off, the minimum notice, or occupied times. The start/end range and optional time-of-day label are preserved. Radius, minimum 3-hour notice, 30-day horizon, existing holds and travel buffers still apply.
+- Admin Order filters and status chips use the five SRS labels. **On the way** still works for partners and appears as **In progress** to admins. Expired or failed unpaid holds appear as **Cancelled** to admins; their payment details distinguish expired holds or failed checkout.
+
+## How it fits the latest SRS
+
+- Launch service area: Pune. A pin and address PIN code are required. Coverage is enforced against the artist's own radius before holds. GeoJSON is longitude first. Dates and phone visibility use Asia/Kolkata.
+- Latest owner update: customers choose **one service per booking** for one artist and one explicit slot. The endpoint rejects multi-service payloads, including direct requests. Existing orders keep their recorded service snapshots. No service-duration or exact/window fields were reintroduced.
+- The 10-minute hold and neighbor travel checks are transactional and serialized per artist by a MongoDB document write. Exact slot ranges can be arbitrary minutes, so the app checks overlap instead of rounding to 30-minute blocks. Eligibility stops at the hold deadline even though the payment record remains available for late webhooks. If a late payment cannot secure the slot, the app requests a provider refund through a durable intent.
+- The site collects the 20% advance only. The remaining balance is paid directly to the partner and recorded after completion. There are no platform payouts or commission calculations. The downloadable receipt is not a GST tax invoice.
+- Customer cancellation does not apply unapproved automatic refund tiers. A captured advance on a customer-cancelled order is flagged for review. Admins can request a refund through Razorpay. Customer/partner invoice and contact access is checked server-side.
+- Admins edit slots from the partner form; partners save their own days off. The previous reassign/reschedule controls and dashboard phone-number form are intentionally absent. The home banner uses the supplied logo and Browse artists CTA from the delivered UI.
+- Monthly totals use the appointment month. Partner earnings are gross captured/recorded amounts on completed orders less recorded refunds; they are not payouts.
+
+## Verification and launch checks
+Install development dependencies with `npm ci` before running the full test suite.
+
+```powershell
+npm test
+npm run test:api
+```
+
+The API suite starts a temporary local MongoDB replica set and uses an isolated database with mocked Razorpay and SMTP. Its first use downloads a MongoDB binary. Alternatively set **TEST_MONGODB_URI** to a disposable replica-set URI if that download is unavailable. Never point the test script at a live database. The payment unit tests do not contact Razorpay.
+
+Before accepting real bookings: run a Razorpay test checkout and refund from the hosted site; verify the webhook and HTTPS/geolocation; upload an ImageKit test photo; confirm your Pune coverage, public support numbers and client-approved legal/policy text; make a database backup; then obtain client sign-off and complete provider setup. A successful local test does not verify those external accounts. Sign-off, live deployment and final legal policy are outside this package.
+
+The optional `test/ui-contract.cjs` browser check uses Playwright with intercepted
+API and payment calls. To rerun it locally, install Playwright without saving it
+as an app dependency (`npm install --no-save playwright`), install Chromium
+(`npx playwright install chromium`), and run `node test/ui-contract.cjs`.
