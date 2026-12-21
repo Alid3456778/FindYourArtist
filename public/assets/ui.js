@@ -19,7 +19,8 @@ async function refresh(){
  profile=me||{}; orders=orders.map(o=>({...o,id:bookingId(o.id)}));
 }
 const supportBlock=()=>{const t=$('#booking-support');if(!t)return '';const nodes=t.content.cloneNode(true);$$('.support-line',nodes).filter(x=>!x.querySelector('a[href^="tel:"]')).forEach(x=>x.remove());return $('.support-line',nodes)?nodes.firstElementChild.outerHTML:'';};
-const paidStatuses=['Confirmed','On the way','In progress','Completed'];
+const bookingStatuses=['Confirmed','Completed','Cancelled'];
+const paidStatuses=['Confirmed','Completed'];
 const advancePaid=o=>o.advancePaid??0;
 const balanceRemaining=o=>o.balanceRemaining??(o.status==='Cancelled'||o.balance?0:Math.max(0,o.total-advancePaid(o)));
 const partnerIncome=id=>orders.filter(o=>o.artist===id&&o.status==='Completed').reduce((n,o)=>n+Math.max(0,advancePaid(o)+(o.balance?Math.max(0,o.total-advancePaid(o)):0)-Number(o.refundAmount||0)),0);
@@ -42,11 +43,19 @@ const availabilityStatus=a=>a.banned?'Banned':!workdays(a).length?'Unavailable':
 const canBook=a=>availabilityStatus(a)==='Active';
 const artistBy=id=>artists.find(a=>a.id===id)||{id,name:'Artist',services:[],days:[],banned:true};
 const currentArtist=()=>artistBy(q.get('id'));
-const status=s=>`<span class="tag ${['Confirmed','Completed','Active','Visible','Available','Approved'].includes(s)?'good':['Pending','Awaiting payment','Unavailable','No hours set'].includes(s)?'wait':s==='In progress'?'cool':''}">${esc(s)}</span>`;
+const status=s=>`<span class="tag ${['Confirmed','Completed','Active','Visible','Available','Approved'].includes(s)?'good':['Unavailable','No hours set'].includes(s)?'wait':''}">${esc(s)}</span>`;
 const btn=(text,url,kind='primary')=>`<a class="btn ${kind}" href="${esc(url)}">${text}</a>`;
 const action=(text,data,kind='')=>`<button type="button" class="btn ${kind}" data-action="${esc(data)}">${text}</button>`;
 const img=(name,alt='',cls='',eager=false)=>`<img class="${cls}" decoding="async" src="assets/images/${['hero','makeup','mehndi','nails','hair','team'].includes(name)?name:'makeup'}.webp" alt="${esc(alt)}" ${eager?'fetchpriority="high"':'loading="lazy"'}>`;
 const localPhoto=(uri,alt,cls='',eager=false)=>`<img class="${cls}" src="${esc(uri)}" alt="${esc(alt)}" decoding="async" ${eager?'fetchpriority="high"':'loading="lazy"'}>`;
+const initials=a=>(a.name||'Artist').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('');
+const photoButton=(photo,alt,cls='')=>`<button type="button" class="photo-trigger ${cls}" data-preview-photo aria-haspopup="dialog" aria-label="Enlarge ${esc(alt)}">${photo}<span class="photo-zoom">${icon('expand')}</span></button>`;
+const artistPortrait=(a,cls,eager=false,zoom=false)=>{
+ const alt=a.name+' — artist photo';
+ const photo=profileImage(a,alt,'',eager);
+ const content=zoom&&safeURL(a.profilePhoto)?photoButton(photo,alt):photo;
+ return `<div class="artist-portrait ${cls}" data-portrait-initials="${esc(initials(a))}">${content}</div>`;
+};
 const profileImage=(a,alt,cls='',eager=false)=>safeURL(a.profilePhoto)?localPhoto(a.profilePhoto,alt,cls,eager):`<div class="artist-placeholder ${esc(cls)}" aria-label="${esc(alt)} not provided"><span aria-hidden="true">${esc((a.name||'Artist').split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span></div>`;
 const portfolioImages=a=>{
  const photos=(a.portfolioPhotos||[]).filter(safeURL);
@@ -61,6 +70,11 @@ const sections={admin:[['admin-dashboard','Dashboard'],['admin-partners','Partne
 const role=page.startsWith('admin-')?'admin':page.startsWith('partner-')?'partner':'public';
 const active={'admin-partner-form':'admin-partners','admin-slots':'admin-partners','partner-order':'partner-orders',artist:'artists',book:'artists',booking:'bookings'}[page]||page;
 const symbols={
+ instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/>',
+ email:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+ phone:'<path d="M8 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2a12 12 0 0 1-6-6l2-2Z"/>',
+ expand:'<path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/>',
+ close:'<path d="m6 6 12 12M18 6 6 18"/>',
  home:'<path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/>',
  artists:'<circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-15a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 5v2"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',
@@ -73,6 +87,13 @@ const symbols={
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 };
 const icon=name=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${symbols[name]||symbols.sparkle}</svg>`;
+const contactEmail='findyourartist.in@gmail.com';
+const contactLinks=[
+ ['instagram','@findyourartist.in','https://www.instagram.com/findyourartist.in/'],
+ ['email',contactEmail,'mailto:'+contactEmail],
+ ['phone','+91 97668 87759','tel:+919766887759']
+];
+const contactChannels=()=>`<ul class="contact-channels">${contactLinks.map(([glyph,label,url])=>`<li><a href="${url}" aria-label="${{instagram:'Instagram',email:'Email',phone:'Call'}[glyph]} ${label}"><span class="channel-icon">${icon(glyph)}</span><span class="channel-label">${label}</span></a></li>`).join('')}</ul>`;
 const navLink=([key,lab],withIcon=false)=>`<a href="${key}.html" ${active===key?'aria-current="page"':''}>${withIcon?icon({index:'home',artists:'artists',bookings:'calendar',account:'profile'}[key]):''}<span>${lab}</span></a>`;
 const logo=`<a class="brand" href="index.html"><img src="assets/logo.webp" alt="" width="41" height="41"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>`;
 const profileRoute=(account=me)=>({admin:'admin-profile',partner:'partner-profile',customer:'account'})[account?.role]||'account';
@@ -87,7 +108,7 @@ function mobileNavigation(){
 }
 function renderShell(){
 $('#header').className='top';
-$('#header').innerHTML=`<div class="wrap">${logo}${isInternal?`<span class="tag">${role==='admin'?'Admin':'Partner'}</span>`:`<nav class="nav" aria-label="Main">${[['index','Home'],['artists','Artists'],['about','About'],['bookings','Bookings']].map(k=>navLink(k)).join('')}</nav>`}${me?`<div class="header-account">${btn(icon('profile')+' Profile',profileRoute()+'.html','header-profile')}${action('Sign out','logout')}</div>`:btn('Sign in','login.html','header-signin')}</div>`;
+$('#header').innerHTML=`<div class="wrap">${logo}${isInternal?`<span class="tag">${role==='admin'?'Admin':'Partner'}</span>`:`<nav class="nav" aria-label="Main">${[['index','Home'],['artists','Artists'],['about','About'],['contact','Contact'],['bookings','Bookings']].map(k=>navLink(k)).join('')}</nav>`}${me?`<div class="header-account">${btn(icon('profile')+' Profile',profileRoute()+'.html','header-profile')}${action('Sign out','logout')}</div>`:btn('Sign in','login.html','header-signin')}</div>`;
 if(isInternal&&!$('#layout .side')){$('#layout').className='console';const sidebar=document.createElement('nav');sidebar.className='side';sidebar.setAttribute('aria-label',role+' pages');sidebar.innerHTML=`<div class="eyebrow">${role} workspace</div>${sections[role].map(k=>navLink(k)).join('')}`;$('#layout').prepend(sidebar);main.className='workspace'}else if(!isInternal){
  const narrow=['login','register','booking','account','404'].includes(page);main.className=(narrow?'narrow':'wrap')+' '+(page==='index'?'':'pad');
 }
@@ -96,15 +117,16 @@ $('#footer').innerHTML=`<div class="wrap site-footer-wrap">
  <div class="site-footer-brand">${logo}<p>At-home beauty services in Pune. Find an artist for everyday care or your next special occasion.</p></div>
  <nav class="site-footer-links" aria-label="Footer">
   <div><h2>Explore</h2><ul><li><a href="artists.html">Find an artist</a></li><li><a href="index.html#fya-how-title">How it works</a></li><li><a href="about.html">About us</a></li></ul></div>
-  <div><h2>Support</h2><ul><li><a href="about.html#contact">Contact</a></li><li><a href="${me?profileRoute()+'.html':'login.html'}">${me?'My profile':'Sign in'}</a></li><li><a href="policy.html#cancellations">Cancellations and refunds</a></li></ul></div>
+  <div><h2>Support</h2><ul><li><a href="contact.html">Contact</a></li><li><a href="${me?profileRoute()+'.html':'login.html'}">${me?'My profile':'Sign in'}</a></li><li><a href="policy.html#cancellations">Cancellations and refunds</a></li></ul></div>
   <div><h2>Policies</h2><ul><li><a href="policy.html#terms">Terms and conditions</a></li><li><a href="policy.html#privacy">Privacy</a></li></ul></div>
  </nav>
+ <section class="site-footer-contact" aria-labelledby="footer-contact-title"><h2 id="footer-contact-title">Get in touch</h2>${contactChannels()}</section>
  </div><div class="wrap site-footer-bottom"><small>© ${new Date().getFullYear()} Find Your Artist</small><small>At-home beauty in Pune</small></div>
  ${mobileNavigation()}`;
 }
-const artistCard=(a)=>`<article class="card listing">${profileImage(a,'Photo for '+a.name)}<div><div class="row between"><strong>${esc(a.name)}</strong></div><div class="rating">★ ${esc(a.rating??"New")} <small>(${esc(a.reviews||0)} reviews)</small></div><small>${esc(a.category)} · ${esc(a.area)}</small>${canBook(a)?'':status('Unavailable')}<div class="price">${money((a.services.length?Math.min(...a.services.map(s=>s[1])):0))} <small>onwards</small></div>${btn('View profile →',artistLink(a),'')}</div></article>`;
-const adminStatuses=['Pending','Confirmed','In progress','Completed','Cancelled'];
-const adminOrderStatus=s=>s==='On the way'?'In progress':adminStatuses.includes(s)?s:['Expired','Payment failed','Refunded','Refund pending'].includes(s)?'Cancelled':'Pending';
+const artistCard=(a)=>`<article class="card listing">${artistPortrait(a,'listing-portrait')}<div><div class="row between"><strong>${esc(a.name)}</strong></div><div class="rating">★ ${esc(a.rating??"New")} <small>(${esc(a.reviews||0)} reviews)</small></div><small>${esc(a.category)} · ${esc(a.area)}</small>${canBook(a)?'':status('Unavailable')}<div class="price">${money((a.services.length?Math.min(...a.services.map(s=>s[1])):0))} <small>onwards</small></div>${btn('View profile →',artistLink(a),'')}</div></article>`;
+const adminStatuses=bookingStatuses;
+const adminOrderStatus=s=>s;
 const bookingRows=(items=orders,context='admin')=>items.map(o=>[context==='partner'?`<a href="partner-order.html?id=${encodeURIComponent(o.id)}">${esc(o.id)}</a>`:esc(o.id),context==='partner'?(o.customer?.name?`<strong>${esc(o.customer.name)}</strong>${o.customer.address?`<br><small class="muted">${esc(o.customer.address)}</small>`:''}`:'Hidden until confirmed'):esc(o.name),esc(o.service),esc(o.date+' · '+o.time),money(o.total),...(context==='admin'?[money(advancePaid(o)),money(balanceRemaining(o))]:[]),status(context==='admin'?adminOrderStatus(o.status):o.status),...(context==='admin'?[`<div class="row">${action('Details','order:'+o.id)}${o.status==='Completed'&&!o.balance?action('Record balance','balance:'+o.id):''}</div>`]:[])]);
 // Order history expands below the directory row, not inside a table cell.
 const chevron='<svg class="ico disclosure-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -311,32 +333,45 @@ async function findNearby(button){
 function artistPortfolio(a){
  const photos=(a.portfolioPhotos||[]).filter(safeURL);
  return `<section class="card section artist-portfolio" aria-label="Portfolio photos"><p class="eyebrow">Portfolio photos</p>
- <div class="grid g2 portfolio-grid" id="artist-portfolio-grid">${photos.length?photos.map((url,i)=>localPhoto(url,'Portfolio photo '+(i+1),'profile-art'+(i>=4?' portfolio-extra':''))).join(''):'<p class="muted">No portfolio photos yet.</p>'}</div>
+ <div class="grid g2 portfolio-grid" id="artist-portfolio-grid">${photos.length?photos.map((url,i)=>photoButton(localPhoto(url,a.name+' portfolio photo '+(i+1)),a.name+' portfolio photo '+(i+1),i>=4?'portfolio-extra':'')).join(''):'<p class="muted">No portfolio photos yet.</p>'}</div>
  ${photos.length>4?`<button type="button" class="btn portfolio-more" data-action="portfolio-more" aria-expanded="false" aria-controls="artist-portfolio-grid"><span>View all</span>${chevron}</button>`:''}</section>`;
 }
-views.artist=()=>{const a=currentArtist();if(!artists.some(x=>x.id===a.id))return views['404']();return `<div class="grid g2"><div>${profileImage(a,'Photo for '+a.name,'profile-art',true)}${artistPortfolio(a)}</div><div class="stack"><div class="card"><p class="eyebrow">${esc(a.category)} artist · ${esc(a.area)}</p><h1>${esc(a.name)}</h1><p class="rating">★ ${esc(a.rating??"New")} (${a.reviews} reviews)</p><p class="muted">${a.years} years of experience. At-home appointments for special occasions.</p>${canBook(a)?btn('Book now →',artistLink(a,'book')):status('Not taking bookings')}</div><div class="card"><h2>Services</h2>${a.services.map((s,i)=>`<div class="panel row between"><div><strong>${esc(s[0])}</strong></div>${canBook(a)?btn(money(s[1]),artistLink(a,'book')+'&service='+i,''):`<strong>${money(s[1])}</strong>`}</div>`).join('')}</div><div class="card"><h2>Reviews</h2>${reviews.filter(r=>r.artist===a.name&&!r.hidden).map(r=>`<p><strong class="rating">${'★'.repeat(r.rating)}</strong> ${esc(r.text)} <small>· ${esc(r.name)}</small></p>`).join('')||'<p class="muted">No reviews yet.</p>'}</div></div></div>`};
+views.artist=()=>{const a=currentArtist();if(!artists.some(x=>x.id===a.id))return views['404']();return `<div class="grid g2"><div>${artistPortrait(a,'profile-portrait',true,true)}${artistPortfolio(a)}</div><div class="stack"><div class="card"><p class="eyebrow">${esc(a.category)} artist · ${esc(a.area)}</p><h1>${esc(a.name)}</h1><p class="rating">★ ${esc(a.rating??"New")} (${a.reviews} reviews)</p><p class="muted">${a.years} years of experience. At-home appointments for special occasions.</p>${canBook(a)?btn('Book now →',artistLink(a,'book')):status('Not taking bookings')}</div><div class="card"><h2>Services</h2>${a.services.map((s,i)=>`<div class="panel row between"><div><strong>${esc(s[0])}</strong></div>${canBook(a)?btn(money(s[1]),artistLink(a,'book')+'&service='+i,''):`<strong>${money(s[1])}</strong>`}</div>`).join('')}</div><div class="card"><h2>Reviews</h2>${reviews.filter(r=>r.artist===a.name&&!r.hidden).map(r=>`<p><strong class="rating">${'★'.repeat(r.rating)}</strong> ${esc(r.text)} <small>· ${esc(r.name)}</small></p>`).join('')||'<p class="muted">No reviews yet.</p>'}</div></div></div>`};
 const loginNext=()=>{const v=q.get('next')||'';return /^(?:book|booking|bookings|account)\.html(?:\?[^#]*)?$/.test(v)?v:'account.html';};
 const authLink=pageName=>pageName+'.html'+(q.has('next')?'?next='+encodeURIComponent(loginNext()):'');
 const postAuthRoute=()=>me?.role==='customer'?loginNext():profileRoute()+'.html';
 views.login=()=>intro('Welcome <em>back</em>','Sign in to your account.','Find Your Artist')+`<div class="card"><form class="form" data-form="login">${field('Email or phone','identity','text','','required autocomplete="username"')}${field('Password','password','password','','required autocomplete="current-password"')}<button class="btn primary">Sign in</button></form><hr class="divider"><p class="auth-alt">New to Find Your Artist? <a href="${authLink('register')}">Create a customer account</a></p></div>`;
 views.register=()=>intro('Create an <em>account</em>','Register to book and manage your appointments.','Find Your Artist')+`<div class="card"><form class="form" data-form="register">${field('Full name','name','text','','required autocomplete="name"')}${field('Email','email','email','','required autocomplete="email"')}${field('Phone','phone','tel','','required autocomplete="tel"')}${field('Password','password','password','','required minlength="10" autocomplete="new-password"')}<p class="muted">Use at least 10 characters.</p><button class="btn primary">Create account</button></form><hr class="divider"><p class="auth-alt">Already registered? <a href="${authLink('login')}">Sign in</a></p></div>`;
 views['admin-profile']=()=>intro('Admin profile','Your signed-in account.','Admin workspace')+`<section class="card"><h2>Account details</h2><dl class="admin-account-info"><dt>Name</dt><dd>${esc(me?.name||'Not provided')}</dd><dt>Email</dt><dd>${esc(me?.email||'Not provided')}</dd><dt>Phone</dt><dd>${esc(me?.phone||'Not provided')}</dd><dt>Role</dt><dd>Administrator</dd></dl><div class="row">${btn('Open dashboard','admin-dashboard.html')}${action('Sign out','logout')}</div></section>`;
-views.about=()=>intro('Beauty, on <em>your terms.</em>','An at-home beauty marketplace for special events and everyday appointments.','About Find Your Artist')+`<div class="grid g2"><div class="card">${img('team','A professional kit of makeup brushes and tools','profile-art')}</div><div class="stack"><article class="card"><h2>From search to appointment</h2><p>Browse a portfolio, check the artist can reach your address, and select an available slot.</p></article><article class="card" id="contact"><h2>Contact</h2><p>If you need help with an appointment, use the support details provided on your booking receipt.</p>${btn('My bookings','bookings.html','')}</article></div></div>`;
+views.about=()=>intro('Beauty, on <em>your terms.</em>','An at-home beauty marketplace for special events and everyday appointments.','About Find Your Artist')+`<div class="grid g2"><div class="card">${img('team','A professional kit of makeup brushes and tools','profile-art')}</div><div class="stack"><article class="card"><h2>From search to appointment</h2><p>Browse a portfolio, check the artist can reach your address, and select an available slot.</p></article><article class="card"><h2>Made for your occasion</h2><p>Explore at-home makeup, mehndi, nail and hair services in Pune.</p>${btn('Browse artists','artists.html','')}</article></div></div>`;
+views.contact=()=>intro('Let’s <em>talk.</em>','Questions about a booking, a service or joining as an artist? Send us a message.','Contact Find Your Artist')+`
+ <div class="contact-layout"><section class="card contact-form"><h2>Send a message</h2>
+ <form class="form" data-form="contact" action="/api/contact" method="post">
+   ${field('Your name','name','text',profile.name,'required minlength="2" maxlength="100" autocomplete="name"')}
+   ${field('Email address','email','email',profile.email,'required maxlength="254" autocomplete="email"')}
+   <label>Message<textarea name="message" rows="6" required minlength="10" maxlength="3000" aria-describedby="contact-message-tip"></textarea></label>
+   <small id="contact-message-tip">For booking questions, include your booking reference. Don’t include passwords or payment details.</small>
+   <label class="contact-trap" aria-hidden="true">Leave blank<input name="website" tabindex="-1" autocomplete="off" maxlength="200"></label>
+   <div><button class="btn primary" type="submit">${icon('email')} Send message</button></div>
+   <p class="contact-result" role="status" tabindex="-1" hidden></p>
+ </form></section>
+ <aside class="card contact-aside"><p class="eyebrow">Find Your Artist</p><h2>Get in touch</h2><p>Prefer to call or email directly? You can also find us on Instagram.</p>${contactChannels()}<hr class="divider"><a href="bookings.html">My bookings →</a></aside>
+ </div>`;
 views.policy=()=>intro('Policies','Information about availability, bookings, and payments.')+`<div class="stack">
  <section class="card form" id="cancellations"><h2>Cancellation and refunds</h2>
  <p>The cancellation window starts when your booking is <strong>confirmed</strong>, not when your appointment is scheduled. For customer cancellations, any refund is calculated on the amount you paid through Find Your Artist, not the unpaid balance.</p>
  <dl class="refund-tiers"><div><dt>Less than 48 hours after confirmation</dt><dd>100% refund</dd></div><div><dt>48 hours to less than 7 days after confirmation</dt><dd>50% refund</dd></div><div><dt>7 days or more after confirmation</dt><dd>No refund</dd></div></dl>
- <p>Open <a href="bookings.html">My bookings</a>, select the booking, and choose <strong>Cancel booking</strong>. If you can’t cancel there, contact support using your booking details or receipt. Cancelling does not send money back immediately. Support reviews the cancellation and issues any applicable refund to the original payment method.</p>
+ <p>Open <a href="bookings.html">My bookings</a>, select the booking, and choose <strong>Request cancellation</strong>. If you can’t cancel there, contact support using your booking details or receipt. An admin reviews every request, including those with no refund due. The booking stays confirmed until Razorpay accepts an applicable refund or an admin approves a no-refund cancellation.</p>
  <p>If the artist or platform cancels, contact support. The customer-cancellation terms above do not apply to that case.</p></section>
- <section class="card" id="privacy"><h2>Privacy</h2><p>We use your account and service address to arrange your booking. After confirmation, your assigned artist can see your name and service address. Your phone number and email address are not shown to the artist.</p></section>
+ <section class="card" id="privacy"><h2>Privacy</h2><p>We use your account and service address to arrange your booking. If you send a message through our contact form, we use your name, email address and message to respond. After confirmation, your assigned artist can see your name and service address. Your phone number and email address are not shown to the artist.</p></section>
  <section class="card" id="terms"><h2>Terms and conditions</h2><p>Pay the 20% advance at checkout. Pay the remaining balance directly to your service partner after the appointment. Availability is confirmed when your advance is verified.</p></section></div>`;
 views['404']=()=>`<div class="card center"><p class="eyebrow">404</p><h1>That page moved</h1><p>Let’s get you back to the artists.</p>${btn('Back to home','index.html')}</div>`;
-let bookingDay=puneDate(),picked=-1,availableSlots=[],slotsRevision=0,checkoutPending=false;
+let bookingDay=puneDate(),picked=-1,availableSlots=[],confirmedSlots=[],slotsRevision=0,checkoutPending=false;
 let slotMessage='',nextOpenDate='';
 const chosenService=()=>currentArtist().services.find(item=>item[0]===$('input[name=bookingService]:checked',main)?.value);
 const dayLabel=d=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short'}).format(new Date(d+'T12:00:00+05:30'));
 async function loadSlots({findNext=false}={}){
- const revision=++slotsRevision;availableSlots=[];picked=-1;nextOpenDate='';
+ const revision=++slotsRevision;availableSlots=[];confirmedSlots=[];picked=-1;nextOpenDate='';
  if(!$('#slotChoices'))return;
  if(!pinState||!bookingDay){slotMessage='';updateBook();return;}
  slotMessage='Checking available times…';updateBook();
@@ -352,13 +387,18 @@ async function loadSlots({findNext=false}={}){
    const available=cal.dates?.find(x=>x.date===bookingDay)||cal.dates?.[0];
    if(available){
     const moved=bookingDay!==available.date;
-    bookingDay=available.date;dateInput.value=bookingDay;availableSlots=available.slots||[];
+    bookingDay=available.date;dateInput.value=bookingDay;availableSlots=available.slots||[];confirmedSlots=available.confirmedSlots||[];
     slotMessage=moved?'Showing the next available day: '+dayLabel(bookingDay)+'.':'';
-   }else{slotMessage=cal.message||'There are no open dates for this address in the next 30 days.';}
+   }else{
+    slotMessage=cal.message||'There are no open dates for this address in the next 30 days.';
+    const result=await api('/artists/'+pid+'/slots?'+new URLSearchParams({date:bookingDay,...coordinates}));
+    if(revision!==slotsRevision)return;
+    availableSlots=result.slots||[];confirmedSlots=result.confirmedSlots||[];
+   }
   }else{
    const result=await api('/artists/'+pid+'/slots?'+new URLSearchParams({date:bookingDay,...coordinates}));
    if(revision!==slotsRevision)return;
-   availableSlots=result.slots||[];slotMessage=result.message||'';
+   availableSlots=result.slots||[];confirmedSlots=result.confirmedSlots||[];slotMessage=result.message||'';
    if(!availableSlots.length){
     const cal=await api('/artists/'+pid+'/availability?'+new URLSearchParams(coordinates));
     if(revision!==slotsRevision)return;
@@ -372,7 +412,7 @@ views.book=()=>{
  const a=currentArtist(),requested=Number(q.get('service')),i=Number.isInteger(requested)&&requested>=0&&requested<a.services.length?requested:0;
  if(!canBook(a)||!a.services.length)return intro('Booking unavailable','This artist is not taking new bookings right now.','Booking')+btn('Browse other artists','artists.html','');
  const max=new Date(bookingDay+'T00:00:00Z');max.setUTCDate(max.getUTCDate()+30);
- return intro('Book your <em>appointment</em>','Choose one service, an address, and your appointment time.','Booking')+`<div class="grid g2"><div class="stack"><section class="card row">${profileImage(a,'Photo for '+a.name,'thumb')}<div><strong>${esc(a.name)}</strong><p class="muted">${esc(a.category)} · ${esc(a.area)}</p></div></section><section class="card form"><h2>Service address</h2>${field('House and street','street','text',profile.address||'','id="street" required')}${field('PIN code','pin','text',pinState?.pin||'','id="pin" inputmode="numeric" maxlength="6" required')}${field('Contact phone','bookingPhone','tel',profile.phone,'id="bookingPhone" required autocomplete="tel"')}${pinPanel()}</section><section class="card form"><fieldset class="form service-picker"><legend>Choose one service</legend>${a.services.map((item,n)=>`<label class="panel"><span><input type="radio" name="bookingService" value="${esc(item[0])}" ${i===n?'checked':''}> ${esc(item[0])}</span> <strong>${money(item[1])}</strong></label>`).join('')}</fieldset>${field('Appointment date','appointmentDate','date',bookingDay,`min="${puneDate()}" max="${max.toISOString().slice(0,10)}"`)}<div><h3>Select an appointment slot</h3><p class="muted" id="slotNote" role="status" hidden></p><div class="row" id="slotChoices"></div><p class="muted">Your appointment runs from the start to the end shown.</p></div></section></div><div class="stack"><section class="card" id="paymentSummary"></section><p class="notice" id="checkoutError" role="alert" tabindex="-1" hidden></p>${supportBlock()}</div></div>`;
+ return intro('Book your <em>appointment</em>','Choose one service, an address, and your appointment time.','Booking')+`<div class="grid g2"><div class="stack"><section class="card row">${artistPortrait(a,'booking-portrait',false,true)}<div><strong>${esc(a.name)}</strong><p class="muted">${esc(a.category)} · ${esc(a.area)}</p></div></section><section class="card form"><h2>Service address</h2>${field('House and street','street','text',profile.address||'','id="street" required')}${field('PIN code','pin','text',pinState?.pin||'','id="pin" inputmode="numeric" maxlength="6" required')}${field('Contact phone','bookingPhone','tel',profile.phone,'id="bookingPhone" required autocomplete="tel"')}${pinPanel()}</section><section class="card form"><fieldset class="form service-picker"><legend>Choose one service</legend>${a.services.map((item,n)=>`<label class="panel"><span><input type="radio" name="bookingService" value="${esc(item[0])}" ${i===n?'checked':''}> ${esc(item[0])}</span> <strong>${money(item[1])}</strong></label>`).join('')}</fieldset>${field('Appointment date','appointmentDate','date',bookingDay,`min="${puneDate()}" max="${max.toISOString().slice(0,10)}"`)}<div><h3>Select an appointment slot</h3><p class="muted" id="slotNote" role="status" hidden></p><div class="row" id="slotChoices"></div><p class="muted">Your appointment runs from the start to the end shown.</p></div></section></div><div class="stack"><section class="card" id="paymentSummary"></section><p class="notice" id="checkoutError" role="alert" tabindex="-1" hidden></p>${supportBlock()}</div></div>`;
 };
 function updateBook(){
  const summary=$('#paymentSummary'), slots=$('#slotChoices'); if(!summary||!slots)return;
@@ -381,10 +421,24 @@ function updateBook(){
  const advance=Math.round(total*20)/100;
  const note=$('#slotNote');note.hidden=!slotMessage||!availableSlots.length;note.textContent=slotMessage;
  const empty=pinState?(bookingDay?slotMessage||'No open times for this date.':'Choose a date.'):'Select the service location first.';
- slots.innerHTML=availableSlots.map((w,i)=>`<button class="chip" data-action="slot:${i}" aria-pressed="${picked===i}">${slotText(w)}</button>`).join('')||`<p class="muted" role="status">${esc(empty)}</p>${nextOpenDate?action('Show '+dayLabel(nextOpenDate),'next-available'):''}`;
+ const choices=[...availableSlots.map((w,i)=>({...w,i})),...confirmedSlots.map(w=>({...w,taken:true}))].sort((a,b)=>a.start.localeCompare(b.start));
+ slots.innerHTML=choices.map(w=>w.taken?`<button type="button" disabled class="chip slot-taken">${slotText(w)} · Booked</button>`:`<button type="button" class="chip" data-action="slot:${w.i}" aria-pressed="${picked===w.i}">${slotText(w)}</button>`).join('')+
+  (!availableSlots.length?`<p class="muted" role="status">${esc(empty)}</p>${nextOpenDate?action('Show '+dayLabel(nextOpenDate),'next-available'):''}`:'');
  summary.innerHTML=`<h2>Booking summary</h2><p><strong>${service?esc(service[0]):'Choose one service.'}</strong></p><p class="panel">${t?slotText(t):'Choose an available time to continue.'}</p><div class="moneyline"><span>Estimated total</span><strong>${money(total)}</strong></div><div class="moneyline"><span>Advance (20%)</span><strong>${money(advance)}</strong></div><div class="moneyline"><span>Balance after service</span><strong>${money(total-advance)}</strong></div><hr class="divider"><button class="btn primary full" type="button" data-action="pay" ${t&&service&&!checkoutPending?'':'disabled'}>Pay advance →</button>${checkoutPhase?brushLoader(checkoutPhase):''}`;
 }
 let checkoutScript=null, checkoutPhase='';
+function keepPaymentReference(id,e){
+ if(/^[a-f0-9-]{12}$/i.test(e?.reference||'')){
+  try{sessionStorage.setItem('fya-payment-ref:'+id,e.reference);}catch{}
+ }
+}
+function paymentReference(){
+ try{
+  const ref=sessionStorage.getItem('fya-payment-ref:'+bookingId(q.get('id')))||'';
+  return /^[a-f0-9-]{12}$/i.test(ref)?`<p class="muted">Payment check reference: ${esc(ref)}</p>`:'';
+ }catch{return '';}
+}
+
 function loadCheckout(){
  if(window.Razorpay)return Promise.resolve();
  if(!checkoutScript)checkoutScript=new Promise((resolve,reject)=>{
@@ -402,17 +456,37 @@ async function checkout(){
  
  if(checkoutPending)return; checkoutPending=true; checkoutPhase='Opening secure checkout…'; updateBook();
  const problem=$('#checkoutError');if(problem){problem.hidden=true;problem.textContent='';}
+ let closeCreatedAttempt=null;
  try{
   await loadCheckout();
   const result=await api('/bookings','POST',{artistId:currentArtist().id,date:bookingDay,slotId:slot.id,service:service[0],address,pin,lat:pinState.lat,lng:pinState.lng,phone});
-  const bookingUrl='booking.html?id='+encodeURIComponent(result.bookingId);
-  const release=()=>{checkoutPhase='';checkoutPending=false;loadSlots();};
+  const bookingUrl='booking.html?id='+encodeURIComponent(result.bookingId)+'&check=1';
+  const orderPath='/bookings/'+encodeURIComponent(result.bookingId);
+  let finishing=false;
+  const release=async()=>{
+   if(finishing)return;finishing=true;
+   checkoutPhase='Checking this payment attempt…';updateBook();
+   try{
+    const outcome=await api(orderPath+'/abandon','POST');
+    if(outcome.checking){location.href=bookingUrl;return;}
+    checkoutPhase='';checkoutPending=false;await loadSlots();
+    toast('Checkout closed. No booking was created.');
+   }catch(e){
+    // The provider could still have a payment. Don't encourage a duplicate attempt.
+    keepPaymentReference(result.bookingId,e);location.href=bookingUrl;
+   }
+  };
+  closeCreatedAttempt=release;
   const gateway=new Razorpay({...result.razorpay,name:'Find Your Artist',description:'Appointment advance',prefill:{name:profile.name,email:profile.email,contact:phone},modal:{ondismiss:release},
-   handler:async payment=>{checkoutPhase='Verifying your payment…';updateBook();try{await api('/bookings/'+encodeURIComponent(result.bookingId)+'/verify','POST',payment);}catch(e){toast(e.message);}finally{location.href=bookingUrl;}}
+   handler:async payment=>{finishing=true;checkoutPhase='Verifying your payment…';updateBook();try{await api(orderPath+'/verify','POST',payment);}catch(e){keepPaymentReference(result.bookingId,e);}finally{location.href=bookingUrl;}}
   });
-  gateway.on('payment.failed',()=>toast('The payment did not go through. Check the payment window or try again.'));
+  gateway.on('payment.failed',()=>{
+   try{gateway.close?.();}catch{}
+   void release();
+  });
   checkoutPhase='';updateBook();gateway.open();
  }catch(e){
+  if(closeCreatedAttempt)await closeCreatedAttempt();
   checkoutPhase='';checkoutPending=false;
   if(e.status===409)await loadSlots();else updateBook();
   if(problem){
@@ -422,14 +496,32 @@ async function checkout(){
  }
 }
 const currentOrder=()=>q.has('id')?orders.find(o=>o.id===bookingId(q.get('id'))):orders[0];
+const checkingBooking=page==='booking'&&q.get('check')==='1'&&/^FYA-\d{8}$/.test(bookingId(q.get('id')));
+let bookingCheckExpired=false,bookingCheckMessage='';
+const checkingBookingView=()=>bookingCheckExpired?
+ `<section class="card center"><h1>Booking not confirmed</h1><p>${esc(bookingCheckMessage||'If you paid, don’t pay again yet. Check My bookings or contact support with the reference below.')}</p><p>Reference: ${esc(bookingId(q.get('id')))}</p>${paymentReference()}<div class="row">${btn('My bookings','bookings.html')}${btn('Check again','booking.html?id='+encodeURIComponent(bookingId(q.get('id')))+'&check=1','')}</div>${supportBlock()}</section>`:
+ `<section class="card center"><h1>Checking your payment</h1>${brushLoader('Checking for booking confirmation…')}<p>This page checks for up to two minutes. You can also look in My bookings.</p>${paymentReference()}${btn('My bookings','bookings.html','')}</section>`;
 views.bookings=()=>intro('My <em>bookings</em>','Review your appointments and their status.')+`<div class="grid g2">${orders.map(o=>`<article class="card"><div class="row between">${status(o.status)} <small>${esc(o.id)}</small></div><h3>${esc(o.service)}</h3><p>${esc(o.artistName||artistBy(o.artist).name)} · ${esc(o.date+' · '+o.time)}</p>${btn('View booking','booking.html?id='+encodeURIComponent(o.id),'')}</article>`).join('')||'<p class="card">No bookings yet.</p>'}</div>`;
-views.booking=()=>{const o=currentOrder();if(!o)return views['404']();const done=o.status==='Completed';return `<section class="card center">${o.status==='Confirmed'?'<div class="check" aria-hidden="true">✓</div>':''}<p class="eyebrow">Booking ${esc(o.id)}</p><h1>${o.status==='Confirmed'?'Booking <em>confirmed!</em>':'Booking details'}</h1><p>${status(o.status)}</p>${o.status==='Pending'?'<p>Payment confirmation is pending. This page checks automatically for two minutes.</p>':''}<div class="panel"><h3>${esc(o.service)}</h3><p>${esc(o.artistName||artistBy(o.artist).name)} · ${esc(o.date+' · '+o.time)}</p><p class="muted">${esc(personFor(o).address||'Address not recorded')}</p><div class="moneyline"><span>Total</span><strong>${money(o.total)}</strong></div><div class="moneyline"><span>Advance paid</span><strong>${money(advancePaid(o))}</strong></div><div class="moneyline"><span>Balance remaining</span><strong>${money(balanceRemaining(o))}</strong></div>${o.refundAmount!=null?`<div class="moneyline"><span>Refund</span><strong>${money(o.refundAmount)}</strong></div>`:''}</div>${supportBlock()}<hr class="divider"><div class="row" style="justify-content:center">${advancePaid(o)>0?btn('Download receipt','/api/bookings/'+encodeURIComponent(o.id)+'/receipt',''):''}${btn('My bookings','bookings.html')}${o.status==='Confirmed'?action('Cancel booking','cancel:'+o.id):''}</div></section>${done?`<section class="card section"><h2>Review your service</h2>${(o.reviewed||reviews.some(r=>r.order===o.id||r.bookingId===o.id))?'<p>Your review is saved.</p>':`<form class="form" data-form="review" data-id="${esc(o.id)}">${select('Rating','rating',['5','4','3','2','1'],'5')}<label>Your review<textarea name="text" required maxlength="250"></textarea></label><button class="btn primary">Save review</button></form>`}</section>`:''}`};
+views.booking=()=>{const o=currentOrder();if(!o)return checkingBooking?checkingBookingView():views['404']();const done=o.status==='Completed';return `<section class="card center">${o.status==='Confirmed'?'<div class="check" aria-hidden="true">✓</div>':''}<p class="eyebrow">Booking ${esc(o.id)}</p><h1>${o.status==='Confirmed'?'Booking <em>confirmed!</em>':'Booking details'}</h1><p>${status(o.status)}</p>${o.status==='Confirmed'&&o.cancelRequested?'<p class="notice">Cancellation requested. Your booking stays confirmed while the admin reviews it.</p>':''}<div class="panel"><div class="booking-artist-summary">${artistPortrait({name:o.artistName||artistBy(o.artist).name,profilePhoto:o.artistPhoto},'booking-portrait',false,true)}<div><h3>${esc(o.service)}</h3><p>${esc(o.artistName||artistBy(o.artist).name)} · ${esc(o.date+' · '+o.time)}</p></div></div><p class="muted">${esc(personFor(o).address||'Address not recorded')}</p><div class="moneyline"><span>Total</span><strong>${money(o.total)}</strong></div><div class="moneyline"><span>Advance paid</span><strong>${money(advancePaid(o))}</strong></div><div class="moneyline"><span>Balance remaining</span><strong>${money(balanceRemaining(o))}</strong></div>${o.refundAmount!=null?`<div class="moneyline"><span>Refund</span><strong>${money(o.refundAmount)}</strong></div>`:''}</div>${supportBlock()}<hr class="divider"><div class="row" style="justify-content:center">${advancePaid(o)>0?btn('Download receipt','/api/bookings/'+encodeURIComponent(o.id)+'/receipt',''):''}${btn('My bookings','bookings.html')}${o.status==='Confirmed'&&!o.cancelRequested?action('Request cancellation','cancel:'+o.id):''}</div></section>${done?`<section class="card section"><h2>Review your service</h2>${(o.reviewed||reviews.some(r=>r.order===o.id||r.bookingId===o.id))?'<p>Your review is saved.</p>':`<form class="form" data-form="review" data-id="${esc(o.id)}">${select('Rating','rating',['5','4','3','2','1'],'5')}<label>Your review<textarea name="text" required maxlength="250"></textarea></label><button class="btn primary">Save review</button></form>`}</section>`:''}`};
 views.account=()=>intro('My <em>profile</em>','Manage your contact information.')+`<section class="card"><form class="form" data-form="profile">${field('Name','name','text',profile.name,'required')}${field('Email','email','email',profile.email,'required')}${field('Phone number','phone','tel',profile.phone,'required autocomplete="tel"')}${field('Service address','address','text',profile.address)}<button class="btn primary">Save profile</button></form></section>`;
-views['partner-orders']=()=>intro('Partner orders','Manage your appointments.','Partner workspace')+`<div class="card stack"><div class="row" id="partnerFilters">${['All','Pending','Confirmed','On the way','In progress','Completed','Cancelled','Expired','Payment failed'].map(s=>`<button class="chip" data-action="partner-filter:${s}" aria-pressed="${s==='All'}">${s}</button>`).join('')}</div><div id="partnerRows"></div></div>`;
+views['partner-orders']=()=>intro('Partner orders','Manage your appointments.','Partner workspace')+`<div class="card stack"><div class="row" id="partnerFilters">${['All',...bookingStatuses].map(s=>`<button class="chip" data-action="partner-filter:${s}" aria-pressed="${s==='All'}">${s}</button>`).join('')}</div><div id="partnerRows"></div></div>`;
 const orderHeads=['Booking','Customer','Service','When','Total','Status'];
 const adminOrderHeads=['Booking','Customer','Service','When','Total','Advance paid','Balance remaining','Status','Action'];
 const renderPartner=(filter='All')=>{$('#partnerRows').innerHTML=table(orderHeads,bookingRows(orders.filter(o=>o.artist===me?.artistId&&(filter==='All'||o.status===filter)),'partner'));};
-views['partner-order']=()=>{const o=currentOrder();if(!o||o.artist!==me?.artistId)return views['404']();const next={Confirmed:'On the way','On the way':'In progress','In progress':'Completed'}[o.status];return intro('Order '+esc(o.id),'Partner order detail')+`<div class="card"><div class="row between"><h2>${esc(o.service)}</h2>${status(o.status)}</div><p>${esc(o.date+' · '+o.time)}</p><p>${!personFor(o).address?'Customer details are hidden until confirmed.':esc(o.name)+' · '+esc(personFor(o).address)}</p><p>Balance to collect: <strong>${money(balanceRemaining(o))}</strong></p><div class="row">${next?action('Mark '+next,'next:'+o.id,'primary'):''}${btn('Back to orders','partner-orders.html','')}</div></div>`};
+
+views['partner-order']=()=>{
+ const o=currentOrder();
+ if(!o||o.artist!==me?.artistId)return views['404']();
+ const form=o.status==='Confirmed'&&o.canComplete&&!o.cancelRequested?`<form class="form panel" data-form="complete-order" data-id="${esc(o.id)}">
+ <label class="row"><span><input type="checkbox" name="balanceReceived" value="yes" required> I confirm I completed the appointment and received the remaining balance.</span></label>
+ <div><button class="btn primary">Mark completed</button></div></form>`:'';
+ return intro('Order '+esc(o.id),'Partner order detail')+`<div class="card stack"><div class="row between"><h2>${esc(o.service)}</h2>${status(o.status)}</div>
+ <p>${esc(o.date+' · '+o.time)}</p>${personFor(o).address?`<p>${esc(o.name)} · ${esc(personFor(o).address)}</p>`:''}
+ <p>Balance to collect: <strong>${money(balanceRemaining(o))}</strong></p>
+ ${o.status==='Confirmed'&&o.cancelRequested?'<p class="notice">The customer has requested cancellation. An admin is reviewing the request.</p>':''}
+ ${o.status==='Confirmed'&&!o.canComplete&&!o.cancelRequested?'<p class="muted">Mark the appointment complete after the appointment day has ended and the balance is paid.</p>':''}${form}
+ <div>${btn('Back to orders','partner-orders.html','')}</div></div>`;
+};
 const leaveSetFor=id=>new Set(leaveDates[id]||[]);
 const isOff=(id,day)=>leaveSetFor(id).has(day);
 let leaveMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
@@ -445,7 +537,7 @@ function renderLeaveCalendar(){
  const chosen=[...pendingDays].filter(k=>k>=today).sort();
  node.innerHTML=`<div class="row between"><h3>${esc(leaveMonth.toLocaleDateString('en-IN',{month:'long',year:'numeric'}))}</h3><div class="row">${action('Previous month','leave-prev')}${action('Next month','leave-next')}</div></div><div class="day-grid">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(blank)}${inMonth}</div><p>${chosen.length} upcoming day(s) selected.</p>${chosen.map(k=>`<span class="tag leave-date">${esc(k)}</span>`).join('')}`;
 }
-views['partner-schedule']=()=>intro('My schedule','Upcoming appointments and days off.','Partner workspace')+`<div class="grid g2"><section class="card"><h2>Upcoming</h2><div class="stack">${orders.filter(o=>o.artist===me?.artistId&&o.dateKey>=puneDate()&&['Confirmed','On the way','In progress'].includes(o.status)).map(o=>`<a class="panel" href="partner-order.html?id=${encodeURIComponent(o.id)}"><strong>${esc(o.service)}</strong><br>${esc(o.date+' · '+o.time)}</a>`).join('')||'<p>No upcoming appointments.</p>'}</div></section>${leaveWidget()}</div>`;
+views['partner-schedule']=()=>intro('My schedule','Upcoming appointments and days off.','Partner workspace')+`<div class="grid g2"><section class="card"><h2>Upcoming</h2><div class="stack">${orders.filter(o=>o.artist===me?.artistId&&o.dateKey>=puneDate()&&o.status==='Confirmed').map(o=>`<a class="panel" href="partner-order.html?id=${encodeURIComponent(o.id)}"><strong>${esc(o.service)}</strong><br>${esc(o.date+' · '+o.time)}</a>`).join('')||'<p>No upcoming appointments.</p>'}</div></section>${leaveWidget()}</div>`;
 views['partner-profile']=()=>{const a=artistBy(me?.artistId);return intro('My artist profile','Your business profile, earnings and days off.','Partner workspace')+`<div class="grid g2"><section class="card">${profileImage(a,'Photo for '+a.name,'profile-art',true)}<h2>${esc(a.name)}</h2><p>${esc(a.category+' · '+a.area)} · ${esc(a.years||0)} years</p><p>${esc(a.bio||'')}</p><p><strong>Working days:</strong> ${workdays(a).join(', ')||'None · unavailable'}</p>${hoursFor(a).map(w=>`<p>${slotText(w)}</p>`).join('')||'<p>No slot hours configured.</p>'}<h3>Portfolio</h3><div class="grid g2">${portfolioImages(a)}</div></section><div class="stack"><section class="card"><h2>Total earnings</h2><p class="price">${money(partnerIncome(a.id))}</p><small>Amounts collected on completed orders, less refunds and before fees. Not a payout balance.</small></section><section class="card"><h2>Services</h2>${a.services.map(s=>`<p>${esc(s[0])} · ${money(s[1])}</p>`).join('')}</section><section class="card"><h2>Reviews</h2>${reviews.filter(r=>r.artist===a.name&&!r.hidden).map(r=>`<p class="panel">${esc(r.text)}</p>`).join('')||'<p>No reviews.</p>'}</section></div></div><div class="section">${leaveWidget()}</div>`};
 const metrics={advance:{scope:'total',month:dateISO(new Date()).slice(0,7)},completed:{scope:'total',month:dateISO(new Date()).slice(0,7)}};
 function metricValue(key,m){
@@ -508,11 +600,14 @@ views['admin-orders']=()=>intro('Orders','Filter bookings by status or search fo
 function renderAdminOrders(){const k=$('[name=orderStatus]',main).value, s=$('[name=orderQuery]',main).value.trim().toLowerCase();$('#adminRows').innerHTML=table(adminOrderHeads,bookingRows(orders.filter(o=>(k==='All'||adminOrderStatus(o.status)===k)&&[o.id,o.name,o.service].join(' ').toLowerCase().includes(s))));}
 const staffDateTime=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
 function refundReview(o){
- const confirmed=new Date(o.confirmedAt||0),cancelled=new Date(o.cancelledAt||0),hours=(+cancelled-+confirmed)/3600000;
+ const requestedAt=o.cancelRequestedAt||o.cancelledAt;
+ const confirmed=new Date(o.confirmedAt||0),cancelled=new Date(requestedAt||0),hours=(+cancelled-+confirmed)/3600000;
  const max=Math.max(0,advancePaid(o)-(o.refundAmount||0));
- const isTimed=o.cancelReason==='Customer cancelled'&&o.confirmedAt&&o.cancelledAt&&Number.isFinite(hours)&&hours>=0;
+ const isTimed=o.cancelReason==='Customer cancelled'&&o.confirmedAt&&requestedAt&&Number.isFinite(hours)&&hours>=0;
  const share=isTimed?(hours<48?100:hours<168?50:0):null;
  const suggestion=share===null?null:Math.max(0,Math.floor(Math.round(advancePaid(o)*100)*share/100)/100-(o.refundAmount||0));
+ if(o.status==='Confirmed'&&o.cancelRequested&&share===0)return `<hr class="divider"><p class="muted">This request was made at least seven days after confirmation. No refund is due.</p><div>${action('Approve cancellation without refund','approve-cancellation:'+o.id)}</div>`;
+ if(o.refundStatus==='Requested')return `<p class="notice">A refund request was recorded but not yet accepted by Razorpay.</p>${action('Retry this refund','retry-refund:'+o.id)}`;
  const hint=share===null?'Review the cancellation before entering a refund amount.':share===0?'The customer-cancellation policy gives no refund for this window.':`The policy calls for ${share}% of the advance. Review the suggested amount before issuing it.`;
  return (o.confirmedAt||o.cancelledAt?`<p class="muted">${o.confirmedAt?'Confirmed: '+esc(staffDateTime.format(confirmed))+' IST':''}${o.cancelledAt?'<br>Cancelled: '+esc(staffDateTime.format(cancelled))+' IST':''}</p>`:'')+
   (max>0&&(!o.refundStatus||o.refundStatus==='review')?`<hr class="divider"><form class="form" data-form="refund" data-id="${esc(o.id)}"><p class="muted">${hint}</p>${field('Refund amount (₹)','refundAmount','number',suggestion>0?suggestion:'',`required min="0.01" max="${max}" step="0.01"`)}<label>Refund reason<textarea name="reason" required minlength="3" maxlength="280"></textarea></label><div><button class="btn">Issue refund</button></div></form>`:'');
@@ -520,7 +615,7 @@ function refundReview(o){
 function showOrder(id){
  const o=orders.find(x=>x.id===bookingId(id));if(!o)return;const p=$('#orderPanel');if(!p){location.href='admin-orders.html?id='+encodeURIComponent(o.id);return}
  const customer=personFor(o),partner=artistBy(o.artist);p.hidden=false;
- p.innerHTML=`<h2>${esc(o.id)} · ${esc(o.service)}</h2><p>${status(adminOrderStatus(o.status))}</p>${o.requiresAdminReview?'<p class="notice">This booking needs admin review following the partner ban.</p>':''}<div class="grid g2"><div class="panel"><h3>Customer</h3><p><strong>${esc(customer.name||o.name)}</strong><br>Phone: ${esc(customer.phone||'Not on record')}<br>Email: ${esc(customer.email||'Not on record')}<br>Service address: ${esc(customer.address||'Address not recorded')}</p></div><div class="panel"><h3>Partner</h3><p><strong>${esc(partner.name)}</strong><br>Phone: ${esc(partner.phone||'Not on record')}<br>Email: ${esc(partner.email||'Not on record')}<br>${esc(partner.category+' · '+partner.area)}</p></div><div class="panel"><h3>Appointment</h3><p>${esc(o.service)}<br>Date: ${esc(o.dateKey||o.date)}<br>Slot: ${esc(o.time)}</p></div><div class="panel"><h3>Payment</h3><p>Status: ${esc(o.paymentStatus||'Pending')}<br>Total: ${money(o.total)}<br>Advance paid: ${money(advancePaid(o))}<br>Balance remaining: ${money(balanceRemaining(o))}${o.refundAmount!=null?`<br>Refund: ${money(o.refundAmount)}`:''}</p></div></div>${o.refundStatus?`<p class="notice">Refund status: ${esc(o.refundStatus)}</p>`:''}${refundReview(o)}`;
+ p.innerHTML=`<h2>${esc(o.id)} · ${esc(o.service)}</h2><p>${status(adminOrderStatus(o.status))}</p>${o.status==='Confirmed'&&o.cancelRequested?'<p class="notice">Customer cancellation requested. Review it below.</p>':''}${o.requiresAdminReview?'<p class="notice">This booking needs admin review following the partner ban.</p>':''}<div class="grid g2"><div class="panel"><h3>Customer</h3><p><strong>${esc(customer.name||o.name)}</strong><br>Phone: ${esc(customer.phone||'Not on record')}<br>Email: ${esc(customer.email||'Not on record')}<br>Service address: ${esc(customer.address||'Address not recorded')}</p></div><div class="panel"><h3>Partner</h3><p><strong>${esc(partner.name)}</strong><br>Phone: ${esc(partner.phone||'Not on record')}<br>Email: ${esc(partner.email||'Not on record')}<br>${esc(partner.category+' · '+partner.area)}</p></div><div class="panel"><h3>Appointment</h3><p>${esc(o.service)}<br>Date: ${esc(o.dateKey||o.date)}<br>Slot: ${esc(o.time)}</p></div><div class="panel"><h3>Payment</h3><p>Status: ${esc(o.paymentStatus||'Pending')}<br>Total: ${money(o.total)}<br>Advance paid: ${money(advancePaid(o))}<br>Balance remaining: ${money(balanceRemaining(o))}${o.refundAmount!=null?`<br>Refund: ${money(o.refundAmount)}`:''}</p></div></div>${o.refundStatus?`<p class="notice">Refund status: ${esc(o.refundStatus==='Pending'?'Processing':o.refundStatus)}</p>`:''}${refundReview(o)}`;
  p.scrollIntoView({block:'nearest'});
 }
 views['admin-users']=()=>{
@@ -583,8 +678,9 @@ async function perform(e){
  if(act==='slot'){picked=n;updateBook();$('[data-action="slot:'+n+'"]')?.focus();return;}
  if(act==='pay'){await checkout();return;}
  if(act==='order'){showOrder(val);return;}
- if(act==='cancel'&&o&&confirm('Cancel this booking? Refund eligibility will be reviewed separately.')){await api('/bookings/'+encodeURIComponent(val)+'/cancel','POST');await reloadState('Booking cancelled.');return;}
- if(act==='next'&&o){const status={Confirmed:'On the way','On the way':'In progress','In progress':'Completed'}[o.status];if(status){await api('/bookings/'+encodeURIComponent(val)+'/status','POST',{status});await reloadState('Booking status changed.');}return;}
+ if(act==='cancel'&&o?.status==='Confirmed'&&!o.cancelRequested&&confirm('Request cancellation? The booking stays confirmed while an admin reviews it.')){await api('/bookings/'+encodeURIComponent(val)+'/cancel','POST');await reloadState('Cancellation requested.');return;}
+ if(act==='approve-cancellation'&&o?.cancelRequested&&confirm('Approve this cancellation without issuing a refund?')){await api('/bookings/'+encodeURIComponent(val)+'/approve-cancellation','POST',{});await reloadState('Cancellation approved.');return;}
+ if(act==='retry-refund'&&o?.refundStatus==='Requested'&&confirm('Retry the same refund request?')){await api('/bookings/'+encodeURIComponent(val)+'/refund','POST',{reason:'Retry recorded refund'});await reloadState('Refund checked.');return;}
  if(act==='partner-filter'){$$('#partnerFilters button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderPartner(val);return;}
  if(act==='featured'){
   const a=artists.find(x=>x.id===val);if(!a)return;
@@ -622,7 +718,46 @@ async function perform(e){
  if(act==='balance'&&o&&confirm('Record that the remaining balance was paid directly to the partner?')){await api('/bookings/'+encodeURIComponent(val)+'/balance','POST');await reloadState('Balance payment recorded.');return;}
 
 }
-main.addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
+function showPhoto(trigger){
+ const source=trigger.querySelector('img');
+ if(!source||document.querySelector('.photo-preview[open]'))return;
+ const dialog=document.createElement('dialog');
+ dialog.className='photo-preview';
+ dialog.setAttribute('aria-label',source.alt);
+ const close=document.createElement('button');
+ close.type='button';close.className='photo-close';close.setAttribute('aria-label','Close photo');close.autofocus=true;
+ close.innerHTML=icon('close');
+ const picture=new Image();
+ picture.alt=source.alt;
+ const fallback=document.createElement('p');
+ fallback.className='photo-unavailable';fallback.hidden=true;fallback.textContent='This photo couldn’t load.';
+ picture.addEventListener('error',()=>{picture.hidden=true;fallback.hidden=false;},{once:true});
+ dialog.append(close,picture,fallback);
+ close.addEventListener('click',()=>dialog.close());
+ // Clicking the backdrop or the surrounding empty space closes, not clicking the photo.
+ let outside=false;
+ dialog.addEventListener('pointerdown',e=>{outside=e.target===dialog;});
+ dialog.addEventListener('click',e=>{if(outside&&e.target===dialog)dialog.close();outside=false;});
+ dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+ picture.src=source.currentSrc||source.src;
+}
+main.addEventListener('error',e=>{
+ const frame=e.target.closest?.('[data-portrait-initials]');
+ if(!frame||e.target.tagName!=='IMG')return;
+ const fallback=document.createElement('div');
+ fallback.className='artist-placeholder';
+ fallback.setAttribute('role','img');
+ fallback.setAttribute('aria-label',e.target.alt+' unavailable');
+ fallback.textContent=frame.dataset.portraitInitials;
+ frame.replaceChildren(fallback);
+},true);
+main.addEventListener('click',e=>{
+ const preview=e.target.closest('[data-preview-photo]');
+ if(preview){showPhoto(preview);return;}
+ perform(e).catch(err=>toast(err.message));
+});
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
 main.addEventListener('change',e=>{
  const name=e.target.name;
@@ -640,6 +775,14 @@ main.addEventListener('change',e=>{
 main.addEventListener('input',e=>{if(e.target===pinInput())persistServicePin();if(page==='artists'&&e.target.id==='searchArtists')updateArtists();if(page==='admin-orders'&&e.target.name==='orderQuery')renderAdminOrders()});
 async function submit(f){
  const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
+ if(f.dataset.form==='contact'){
+  const result=f.querySelector('.contact-result');result.hidden=true;
+  try{
+   await api('/contact','POST',{name:v('name'),email:v('email'),message:v('message'),website:v('website')});
+   f.reset();result.textContent='Thanks. Your message was sent.';result.classList.remove('is-error');
+  }catch(err){result.textContent=err.status===403?'Your form session expired. Copy your message before refreshing, or email us directly.':err.message;result.classList.add('is-error');}
+  result.hidden=false;result.focus({preventScroll:true});return;
+ }
  if(f.dataset.form==='login'||f.dataset.form==='register'){
   if(f.dataset.form==='login')await api('/auth/login','POST',{identity:v('identity'),password});
   else await api('/auth/register','POST',{name:v('name'),email:v('email'),phone:v('phone'),password});
@@ -647,6 +790,12 @@ async function submit(f){
   location.href=me?postAuthRoute():'login.html';return;
  }
  if(f.dataset.form==='password'){await api('/admin/users/'+encodeURIComponent(f.dataset.id)+'/password','POST',{password});f.closest('dialog')?.close();toast('Password updated. Share it with the verified customer privately.');return;}
+ if(f.dataset.form==='complete-order'){
+  const order=orders.find(o=>o.id===f.dataset.id);
+  if(!order?.canComplete||d.get('balanceReceived')!=='yes')throw Error('Confirm the appointment and balance before marking it completed.');
+  await api('/bookings/'+encodeURIComponent(order.id)+'/status','POST',{status:'Completed',balanceReceived:true});
+  await reloadState('Booking marked completed.');return;
+ }
  if(f.dataset.form==='refund'){
   const amount=Number(v('refundAmount')),amountPaise=Math.round(amount*100);
   if(!Number.isSafeInteger(amountPaise)||amountPaise<1)throw Error('Enter a valid refund amount.');
@@ -675,20 +824,27 @@ main.addEventListener('submit',async e=>{
  const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
  try{await submit(f);}catch(err){toast(err.message);}finally{if(b)b.disabled=false;}
 });
+
 function pollBooking(){
- const first=currentOrder();
- if(page!=='booking'||!['Pending','Expired'].includes(first?.status))return;
+ if(!checkingBooking||currentOrder())return;
  const until=Date.now()+120000;
  let busy=false;
- const timer=setInterval(async()=>{
-  if(Date.now()>=until){clearInterval(timer);return;}
+ const check=async()=>{
+  if(Date.now()>=until){clearInterval(timer);bookingCheckExpired=true;render();return;}
   if(document.hidden||busy)return;
   busy=true;
-  try{await api('/bookings/'+encodeURIComponent(first.id)+'/payment-status','POST');}catch{}
-  try{await refresh();if(!['Pending','Expired'].includes(currentOrder()?.status)){clearInterval(timer);render();}}
-  catch{}
-  finally{busy=false;}
- },7000);
+  try{
+   const reply=await api('/bookings/'+encodeURIComponent(bookingId(q.get('id')))+ '/payment-status','POST');
+   await refresh();
+   if(currentOrder()){clearInterval(timer);render();}
+   else if(reply.status==='Cancelled'&&reply.refundStatus){
+    clearInterval(timer);bookingCheckExpired=true;
+    bookingCheckMessage=reply.refundStatus==='Processed'?'The payment was refunded because the appointment was not confirmed.':'The appointment was not confirmed. Contact support for the latest on your refund before paying again.';
+    render();
+   }
+  }catch{}finally{busy=false;}
+ };
+ const timer=setInterval(check,6500);check();
 }
 const brushLoader=label=>`<div class="brush-loader" role="status"><span class="brush-motion" aria-hidden="true"><svg viewBox="0 0 48 32" focusable="false"><path class="brush-powder" d="M4 26c6-3 12-3 21-1M8 21h4"/><g class="brush-stick"><path d="m19 20 16-16c3-2 6 1 4 4L23 24Z" fill="#ad285b"/><path d="m23 24-5 4c-5 3-8-2-5-6l5-4Z" fill="#dc956f"/><path d="m17 20 5 5 4-4-5-5Z" fill="#edbb79"/></g></svg></span><span>${esc(label)}</span></div>`;
 const skeletonCards=(n=4)=>Array.from({length:n},()=>'<div class="card loading-card" aria-hidden="true"><span class="skeleton skeleton-pic"></span><div><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line short"></span><span class="skeleton skeleton-line"></span></div></div>').join('');
@@ -705,7 +861,13 @@ function initialLoading(){
   main.insertAdjacentHTML('beforeend',`<div class="section">${brushLoader('Loading services and artists…')}<div class="grid g2">${skeletonCards(2)}</div></div>`);
  }else main.innerHTML=intro(page==='artists'?'Find an <em>artist</em>':page==='artist'?'Artist <em>profile</em>':'Book your <em>appointment</em>')+`${brushLoader('Loading '+(page==='artists'?'artists':page==='artist'?'artist profile':'booking details')+'…')}<div class="grid g2">${skeletonCards(page==='artists'?4:2)}</div>`;
 }
+const legacyContact=()=>{
+ if(page!=='about'||location.hash!=='#contact')return false;
+ location.replace('contact.html');return true;
+};
+if(page==='about')window.addEventListener('hashchange',legacyContact);
 async function boot(){
+ if(legacyContact())return;
  try{
   initialLoading();
   await refresh();
@@ -717,6 +879,6 @@ async function boot(){
   renderShell();pendingDays=new Set(leaveSetFor(me?.artistId));render();pollBooking();
   if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
   if(page==='admin-orders'&&q.get('id'))showOrder(bookingId(q.get('id')));
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=intro('Temporarily unavailable','We couldn’t load this page. Try again in a moment.')+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=intro('Contact us','The message form is temporarily unavailable.')+contactChannels();return;}main.innerHTML=intro('Temporarily unavailable','We couldn’t load this page. Try again in a moment.')+btn('Reload page',location.pathname+location.search);}
 }
 boot();

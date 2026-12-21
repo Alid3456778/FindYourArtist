@@ -7,9 +7,17 @@ if(require.main!==module){
  const mail=require('nodemailer');
  mail.createTransport=()=>({
   async sendMail(message){
+   if(message.subject==='New message from Find Your Artist'){
+    assert.equal(message.from.address,'fixture@gmail.com');
+    assert.equal(message.to.address,'findyourartist.in@gmail.com');
+    assert.deepEqual(message.replyTo,{name:'Fixture Visitor',address:'visitor@example.test'});
+    assert.match(message.text,/Fixture message about booking/);
+    if(message.text.includes('temporary SMTP failure'))throw Error('Fixture SMTP down; private-provider-details');
+    return {accepted:[message.to.address]};
+   }
    assert.equal(message.to.address,'fixture@gmail.com','test-mode email must go to the configured Gmail inbox');
    assert.match(message.subject,/^\[TEST\] Booking confirmed: FYA-/);
-   assert.match(message.text,/Advance received: ₹700\.00/);
+   assert.match(message.text,/Advance received: ₹(?:700|500)\.00/);
    if(process.env.TEST_SMTP_FAIL==='yes')throw Object.assign(new Error('Fixture SMTP down'),{code:'ETIMEDOUT'});
    return {accepted:[message.to.address]};
   },close(){}
@@ -26,6 +34,14 @@ if(require.main!==module){
    assert.ok(![...orders.values()].some(o=>o.receipt===payload.receipt),'repeated Razorpay receipt');
    const o={...payload,id:'order_'+randomBytes(8).toString('hex')};
    orders.set(o.id,o);return Response.json(o);
+  }
+  const list=/^\/v1\/orders\/(order_[a-f0-9]+)\/payments$/.exec(u.pathname)?.[1];
+  if(list&&orders.has(list))return Response.json({items:[]});
+  const refundId=/^\/v1\/payments\/(pay_[a-f0-9]+)\/refund$/.exec(u.pathname)?.[1];
+  if(refundId){
+   const args=JSON.parse(options.body);
+   assert.equal(args.amount,25000);
+   return Response.json({id:'rfnd_fixture',payment_id:refundId,status:'pending',currency:'INR',amount:args.amount,receipt:args.receipt});
   }
   const p=/^\/v1\/payments\/(pay_[a-f0-9]+)$/.exec(u.pathname)?.[1];
   const o=p&&orders.get(p.replace('pay_','order_'));
@@ -77,6 +93,18 @@ async function main(){
   const fail=async(p,n)=>{const r=await p;assert.equal(r.status,n,JSON.stringify(r));};
   const admin=client(),guest=client(),partner=client(),a=client(),b=client();
   assert.match(await must(guest('/')),/id="main"/);
+  assert.match(await must(guest('/contact.html')),/data-page="contact"/);
+  assert.match(await must(guest('/about.html')),/data-page="about"/);
+  const visitor=client(), message={name:'Fixture Visitor',email:'visitor@example.test',message:'Fixture message about booking'};
+  assert.ok((await must(visitor('/api/state?page=contact'))).csrf,'guest Contact session has CSRF');
+  await fail(visitor('/api/contact',message,'POST',{origin:'https://other.test'}),403);
+  await fail(visitor('/api/contact',{...message,email:'invalid'}),400);
+  assert.deepEqual(await must(visitor('/api/contact',{...message,to:'untrusted@example.test'})),{ok:true});
+  const smtpFailure=await visitor('/api/contact',{...message,message:'Fixture message about booking: temporary SMTP failure'});
+  assert.equal(smtpFailure.status,502);
+  assert.doesNotMatch(JSON.stringify(smtpFailure.data),/private-provider-details/);
+  assert.deepEqual(await must(visitor('/api/contact',{...message,email:'spam@example.test',website:'https://spam.example.test'})),{ok:true});
+  await fail(visitor('/api/contact',message),429);
   const home=await fetch(origin+'/');
   assert.equal(home.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
   assert.equal((await fetch(origin+'/vendor/maplibre/maplibre-gl-csp-worker.js')).status,200);
@@ -144,13 +172,16 @@ async function main(){
   const winner=race[0].status===201?0:1,owner=[a,b][winner],stranger=[b,a][winner];
   const {bookingId,razorpay}=race[winner].data, base='/api/bookings/'+bookingId;
   assert.match(bookingId,/^FYA-\d{8}$/);assert.equal(razorpay.amount,70000);
-  assert.deepEqual((await must(partner('/api/state?page=partner-orders'))).orders.find(o=>o.id===bookingId).customer,{});
+  assert.equal((await must(partner('/api/state?page=partner-orders'))).orders.find(o=>o.id===bookingId),undefined);
+  assert.equal((await must(owner('/api/state?page=bookings'))).orders.find(o=>o.id===bookingId),undefined);
+  assert.ok(!(await must(owner(route))).confirmedSlots.some(s=>s.id===body.slotId));
   await fail(stranger(base+'/receipt'),404);
   let state=await must(partner('/api/state'));assert.ok(!JSON.stringify(state.orders).includes(body.address));
   const payId=razorpay.order_id.replace('order_','pay_');
   const payment={razorpay_order_id:razorpay.order_id,razorpay_payment_id:payId,razorpay_signature:sig(S,razorpay.order_id+'|'+payId)};
   await fail(owner(base+'/verify',{...payment,razorpay_signature:'0'.repeat(64)}),400);
   assert.equal((await must(owner(base+'/verify',payment))).status,'Confirmed');
+  assert.ok((await must(owner(route))).confirmedSlots.some(s=>s.id===body.slotId));
   const raw=JSON.stringify({event:'payment.captured',payload:{payment:{entity:{id:payId,order_id:razorpay.order_id}}}});
   assert.equal((await fetch(origin+'/api/razorpay/webhook',{method:'POST',headers:{'content-type':'application/json','x-razorpay-signature':sig(W,raw)},body:raw})).status,200);
   assert.equal((await must(owner(base+'/verify',payment))).status,'Confirmed');
@@ -180,16 +211,49 @@ async function main(){
    assert.match(visible.name,/^Customer (one|two)$/);
   }finally{await ordersCol.updateOne({id:bookingId},{$set:{dateKey:date}});}
 
-  await fail(owner(base+'/status',{status:'Completed'}),403);
-  await fail(partner(base+'/status',{status:'Completed'}),409);
-  for(const status of ['On the way','In progress','Completed'])await must(partner(base+'/status',{status}));
-  await must(admin(base+'/balance',{}));
+  await fail(owner(base+'/status',{status:'Completed',balanceReceived:true}),403);
+  await fail(partner(base+'/status',{status:'Completed'}),400);
+  await fail(partner(base+'/status',{status:'Completed',balanceReceived:true}),409);
+  const original=await ordersCol.findOne({id:bookingId});
+  const yesterday=new Date(Date.now()-86400000);
+  await ordersCol.updateOne({id:bookingId},{$set:{dateKey:yesterday.toISOString().slice(0,10),endAt:yesterday}});
+  const eligible=(await must(partner('/api/state?page=partner-order&id='+bookingId))).orders.find(o=>o.id===bookingId);
+  assert.equal(eligible.canComplete,true);
+  await must(partner(base+'/status',{status:'Completed',balanceReceived:true}));
+  let completed=(await must(owner('/api/state?page=booking&id='+bookingId))).orders.find(o=>o.id===bookingId);
+  assert.equal(completed.status,'Completed');assert.equal(completed.balanceRemaining,0);
+  await ordersCol.updateOne({id:bookingId},{$set:{dateKey:date,endAt:original.endAt}});
   await must(owner(base+'/review',{rating:5,text:'Good service'}));await fail(owner(base+'/review',{rating:5,text:'Duplicate'}),409);
+  const abandoned=await must(owner('/api/bookings',{...body,slotId:slots[1].id}));
+  const abandonPath='/api/bookings/'+abandoned.bookingId+'/abandon';
+  await fail(stranger(abandonPath,{}),404);
+  assert.deepEqual(await must(owner(abandonPath,{})),{checking:false,released:true});
+  assert.ok((await must(owner(route))).slots.some(s=>s.id===slots[1].id),'closed unpaid checkout must immediately reopen the slot');
   const hold=await must(owner('/api/bookings',{...body,slotId:slots[1].id}));
   if(!connection)connection=await require('mongoose').createConnection(uri,{dbName:env.MONGODB_DB}).asPromise();
   await connection.db.collection('bookings').updateOne({id:hold.bookingId},{$set:{holdUntil:new Date(Date.now()-1000)}});
   assert.ok((await must(stranger(route))).slots.some(x=>x.id===slots[1].id),'expired hold still blocking');
-  assert.equal((await must(stranger('/api/bookings',{...body,slotId:slots[1].id}))).razorpay.currency,'INR');
+  const signBooking=async (client,order)=>{const key=order.razorpay.order_id,pay=key.replace('order_','pay_');return must(client('/api/bookings/'+order.bookingId+'/verify',{razorpay_order_id:key,razorpay_payment_id:pay,razorpay_signature:sig(S,key+'|'+pay)}));};
+  const next=await must(stranger('/api/bookings',{...body,slotId:slots[1].id,service:'Styling'}));
+  assert.equal(next.razorpay.currency,'INR');
+  await signBooking(stranger,next);
+  const nextPath='/api/bookings/'+next.bookingId;
+  await must(stranger(nextPath+'/cancel',{}));
+  const waiting=(await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===next.bookingId);
+  assert.equal(waiting.status,'Confirmed');assert.equal(waiting.cancelRequested,true);
+  await fail(admin(nextPath+'/approve-cancellation',{}),409);
+  assert.equal((await must(admin(nextPath+'/refund',{reason:'Reviewed customer request',amountPaise:25000}))).status,'Cancelled');
+  assert.ok((await must(owner(route))).slots.some(s=>s.id===slots[1].id));
+  const aged=await must(stranger('/api/bookings',{...body,slotId:slots[1].id,service:'Styling'}));
+  await signBooking(stranger,aged);
+  const agedPath='/api/bookings/'+aged.bookingId;
+  await ordersCol.updateOne({id:aged.bookingId},{$set:{confirmedAt:new Date(Date.now()-8*86400000)}});
+  await must(stranger(agedPath+'/cancel',{}));
+  await fail(stranger(agedPath+'/approve-cancellation',{}),403);
+  assert.equal((await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===aged.bookingId).status,'Confirmed');
+  await must(admin(agedPath+'/approve-cancellation',{}));
+  assert.equal((await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===aged.bookingId).status,'Cancelled');
+
   if(process.env.TEST_CHROMIUM_PATH){
    const browser=await require('playwright').chromium.launch({executablePath:process.env.TEST_CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
    try{

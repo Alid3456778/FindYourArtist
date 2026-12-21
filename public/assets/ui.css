@@ -175,8 +175,6 @@
 .refund-tiers{display:grid;gap:.6rem;margin:0}.refund-tiers div{display:flex;gap:.8rem;justify-content:space-between;align-items:center;background:#fff3f8;border:1px solid var(--line);border-radius:.7rem;padding:.75rem}.refund-tiers dd{margin:0;color:var(--wine);font-weight:700;text-align:right}
 @media(prefers-reduced-motion:reduce){.brush-stick,.brush-powder,.skeleton{animation:none}}
 
-.category-grid .category-original{align-self:start;display:block;padding:0;overflow:hidden}
-.category-grid .category-original>img{display:block;width:100%;height:auto;object-fit:contain}
 #filters .category-filter-icon{width:24px;height:24px;flex:none;object-fit:contain;border-radius:5px}
 
 .slot-clock{min-width:0;border:0;padding:0;margin:0}
@@ -191,9 +189,64 @@
  body.internal{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
  .internal .toast{bottom:calc(5rem + env(safe-area-inset-bottom,0px))}
  .artist-portfolio .portfolio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .artist-portfolio .portfolio-grid .profile-art{height:auto;aspect-ratio:1 / 1;object-fit:cover}
  .artist-portfolio .portfolio-grid > p{grid-column:1/-1}
  .artist-portfolio:not(.is-expanded) .portfolio-extra{display:none}
  .portfolio-more{display:inline-flex;align-items:center;gap:.45rem;margin-top:.8rem}
  .portfolio-more[aria-expanded=true] .ico{transform:rotate(180deg)}
 }
+
+.slot-taken:disabled{opacity:.62;filter:blur(.2px);text-decoration:line-through;cursor:not-allowed}
+
+/* Contact links use the same labels for assistive tech at every width. */
+.site-footer-wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1.65fr) minmax(0,1.1fr);gap:clamp(1rem,2.8vw,2rem)}
+.site-footer-contact h2{font:700 .95rem/1.2 system-ui,sans-serif;color:#652843;margin:0 0 .55rem}
+.contact-channels{display:grid;gap:.4rem;list-style:none;margin:0;padding:0}
+.contact-channels a{display:inline-flex;min-height:44px;max-width:100%;align-items:center;gap:.6rem;font-size:.92rem;font-weight:650;text-underline-offset:.2em}
+.contact-channels a:hover{text-decoration:underline}
+.channel-icon{display:grid;place-items:center;width:2.75rem;height:2.75rem;border:1px solid var(--line);border-radius:50%;background:#fff8fb;flex:none}
+.contact-channels a:hover .channel-icon{background:#f4d3e1}
+.channel-label{min-width:0;overflow-wrap:anywhere}
+.contact-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start;gap:18px}
+.contact-aside{background:linear-gradient(145deg,#fff8fb,#f9e6ee)}
+.contact-form textarea{resize:vertical}
+.contact-trap{position:absolute;left:0;top:auto;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.contact-result{padding:.75rem .9rem;border-radius:10px;background:#e8f5ed;color:#215d40;margin:0}
+.contact-result.is-error{background:#fae8ef;color:#7c2045}
+@media(max-width:950px){.site-footer-wrap{grid-template-columns:1fr 1.65fr}.site-footer-contact{grid-column:1/-1}.site-footer-contact .contact-channels{display:flex;flex-wrap:wrap;gap:.75rem 1.35rem}}
+@media(max-width:650px){
+ .site-footer-wrap,.contact-layout{grid-template-columns:minmax(0,1fr)}
+ .site-footer-contact .channel-label{display:none}
+ .site-footer-contact .contact-channels{gap:.75rem}
+}
+
+/* Same-sized service cards; anchor lower left to keep the artwork's title pills visible. */
+.category-grid .category-original{aspect-ratio:16 / 9;position:relative;align-self:stretch}
+.category-grid .category-original>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left bottom}
+
+/* Fix the frame rather than stretching the source. Full images open uncropped. */
+.artist-portrait{position:relative;isolation:isolate;min-width:0;border-radius:14px;background:#faeaf1}
+.artist-portrait>img,.artist-portrait .artist-placeholder,.artist-portrait .photo-trigger,.artist-portrait .photo-trigger>img{display:block;width:100%;height:100%;min-height:0;border-radius:inherit}
+.artist-portrait .artist-placeholder{display:grid;place-items:center}
+.artist-portrait img{object-position:center 32%}
+.listing-portrait{width:100%;aspect-ratio:1 / 1.08;align-self:center}
+.profile-portrait{width:100%;height:clamp(215px,48vw,350px);border-radius:20px}
+.profile-portrait img{object-fit:contain;object-position:center}
+.booking-portrait{width:80px;aspect-ratio:1;flex:none}
+.booking-artist-summary{display:flex;align-items:center;justify-content:center;gap:.8rem;text-align:left;margin:0 0 .8rem}
+.booking-artist-summary p{margin:0}
+.photo-trigger{appearance:none;position:relative;display:block;min-width:0;width:100%;background:#faeaf1;padding:0;border:0;border-radius:14px;cursor:zoom-in}
+.photo-trigger>img{width:100%;height:100%;border-radius:inherit}
+.portfolio-grid .photo-trigger{aspect-ratio:4 / 3}
+.photo-zoom{position:absolute;right:.38rem;bottom:.38rem;pointer-events:none;display:grid;place-items:center;width:1.9rem;height:1.9rem;border-radius:50%;background:#381526de;color:#fff}
+.photo-zoom .ico{width:15px;height:15px}
+.photo-trigger:hover .photo-zoom,.photo-trigger:focus-visible .photo-zoom{background:#7e1740}
+@media(max-width:650px){.portfolio-grid .photo-trigger{aspect-ratio:1}.booking-portrait{width:72px}}
+.photo-preview{width:max-content;max-width:calc(100% - 24px);max-height:calc(100% - 24px);max-height:calc(100dvh - 24px);margin:auto;padding:3.1rem 0 0;border:0;background:transparent;overflow:auto;color:white}
+.photo-preview::backdrop{background:#180b13e8}
+.photo-preview img{width:auto;height:auto;max-width:min(1050px,calc(100vw - 24px));max-height:calc(100vh - 78px);max-height:calc(100dvh - 78px);min-width:min(40vw,320px);min-height:min(28vh,180px);object-fit:contain;border-radius:12px}
+.photo-close{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff6b;border-radius:50%;background:#37232f;color:white}
+.photo-close:hover{background:#641f3e}
+.photo-close:focus-visible{outline-color:white;outline-offset:-4px}
+.photo-unavailable{padding:1rem 2.4rem;border-radius:12px;background:#37232f}
+body:has(.photo-preview[open]){overflow:hidden}
+@media(min-width:651px) and (max-width:900px){.top .nav{flex-wrap:wrap;justify-content:center;gap:.2rem .65rem;font-size:.9rem}}

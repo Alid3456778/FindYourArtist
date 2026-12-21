@@ -31,6 +31,8 @@ const coords=z.object({lat,lng});
 const boolean=z.boolean();
 const slotDef=z.object({id:z.string().max(100).optional(),start:timeStr,end:timeStr,period:z.enum(['','Morning','Afternoon','Evening']).optional().default(''),surcharge:z.coerce.number().min(0).max(1000000).optional().default(0)});
 const serviceDef=z.tuple([text(100),z.coerce.number().positive().max(1000000)]);
+const CONTACT_INBOX='findyourartist.in@gmail.com';
+const contactDef=z.object({name:z.string().trim().min(2).max(100).regex(/^[^\x00-\x1f\x7f]+$/),email,message:z.string().trim().min(10).max(3000),website:z.string().max(200).optional()});
 const profileDef=z.object({name:text(100),email,phone,address:opt(400)});
 const MAX_SESSION=7*86400*1000;
 const ensure=(condition,status,message)=>{if(!condition){const e=new Error(message);e.status=status;throw e;}};
@@ -164,6 +166,9 @@ const asArtist=(a,privateView=false)=>{
  if(privateView){out.email=a.email;out.phone=a.phone;out.lng=a.baseLocation?.coordinates[0];out.lat=a.baseLocation?.coordinates[1];}
  return out;
 };
+const visibleBooking=o=>Boolean(o.paidAt&&(PAID.includes(o.status)||o.confirmedAt&&['Cancelled','Refunded','Refund pending'].includes(o.status)));
+const displayBookingStatus=o=>o.status==='Completed'?'Completed':PAID.includes(o.status)?'Confirmed':'Cancelled';
+const canCompleteBooking=o=>PAID.includes(o.status)&&o.status!=='Completed'&&o.paidAt&&!o.cancelRequestedAt&&!o.refundIntent&&o.dateKey<today()&&o.endAt<=timeNow();
 const orderView=(o,role,viewerId)=>{
  const customer=role==='partner'?(PAID.includes(o.status)?{name:o.customer?.name,address:o.customer?.address}:{}):{...o.customer};
  const advancePaid=o.paidAt?rupee(o.advancePaise):0;
@@ -171,8 +176,8 @@ const orderView=(o,role,viewerId)=>{
   own:o.userId===viewerId,service:o.items.map(i=>i.name).join(', '),items:o.items.map(i=>({name:i.name,price:rupee(i.pricePaise)})),
   slotStart:o.slotStart,slotEnd:o.slotEnd,date:cityFmt.format(o.startAt),dateKey:o.dateKey,
   time:formatTime.format(o.startAt)+'–'+formatTime.format(o.endAt),total:rupee(o.totalPaise),advancePaid,
-  balance:!!o.balancePaidAt,balanceRemaining:['Cancelled','Refunded','Refund pending'].includes(o.status)||o.balancePaidAt?0:rupee(o.totalPaise-o.advancePaise),status:o.status==='Pending'&&o.holdUntil<=timeNow()?'Expired':o.status,
-  refundAmount:o.refundAmountPaise?rupee(o.refundAmountPaise):null,paymentStatus:o.status==='Pending'&&o.holdUntil<=timeNow()?'Hold expired':o.paymentStatus||'pending',refundStatus:o.refundStatus||null,bookedAt:o.createdAt,...(role==='admin'?{confirmedAt:o.confirmedAt||null,cancelledAt:o.cancelledAt||null,cancelReason:o.cancelReason||null}:{})};
+  balance:!!o.balancePaidAt,balanceRemaining:['Cancelled','Refunded','Refund pending'].includes(o.status)||o.balancePaidAt?0:rupee(o.totalPaise-o.advancePaise),status:displayBookingStatus(o),cancelRequested:!!o.cancelRequestedAt&&displayBookingStatus(o)==='Confirmed',canComplete:role==='partner'&&canCompleteBooking(o),
+  refundAmount:o.refundAmountPaise?rupee(o.refundAmountPaise):null,paymentStatus:o.paymentStatus||'Captured',refundStatus:o.refundStatus||null,bookedAt:o.createdAt,...(role==='admin'?{confirmedAt:o.confirmedAt||null,cancelRequestedAt:o.cancelRequestedAt||null,cancelledAt:o.cancelledAt||null,cancelReason:o.cancelReason||null}:{})};
 };
 const reviewView=r=>({id:r.id,order:r.bookingId,name:r.name,artist:r.artistName,artistId:r.artistId,rating:r.rating,text:r.text,hidden:!!r.hidden});
 const servicesFor=(a,names)=>names.map(name=>a.services.find(s=>s.name===name&&s.active!==false));
@@ -186,7 +191,7 @@ const SLOT_MESSAGES={
  closed:'This is not one of the artist’s working days.',
  leave:'The artist is off on this date.',
  window:'These times are outside the booking window. Book at least 3 hours ahead, up to 30 days in advance.',
- taken:'The available times are already held or booked, including travel time between visits.',
+ taken:'No selectable times remain for this date. Try another day or check again shortly.',
  empty:'No open date was found in the next 30 days for this address.'
 };
 async function availableArtist(id,g){
@@ -204,12 +209,13 @@ function evaluateDay(a,d,g,busy,from,to){
   .filter(o=>Number.isFinite(+o.startAt)&&o.startAt<o.endAt&&+o.startAt>=from&&+o.startAt<=to);
  if(!candidates.length)return {slots:[],reason:'window'};
  const slots=candidates.filter(o=>canFit(o,a,busy)).map(o=>slotShape(o.slot));
- return {slots,reason:slots.length?null:'taken'};
+ const confirmedSlots=candidates.filter(o=>busy.some(x=>PAID.includes(x.status)&&overlaps(o,x))).map(o=>slotShape(o.slot));
+ return {slots,confirmedSlots,reason:slots.length?null:'taken'};
 }
 async function calendarBookings(id,start,end){
  return booking().find({artist:id,startAt:{$lt:new Date(end+3*3600000)},endAt:{$gt:new Date(start-3*3600000)},
   $or:[{status:{$in:PAID}},{status:'Pending',holdUntil:{$gt:timeNow()}}]},
-  {projection:{_id:0,startAt:1,endAt:1,location:1}}
+  {projection:{_id:0,startAt:1,endAt:1,location:1,status:1}}
  ).sort({startAt:1}).toArray();
 }
 const isoOffset=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -232,7 +238,7 @@ function installCore(payment){
  app.get('/api/health',(req,res)=>res.json({ok:true}));
  const catalogCache=new Map();
  const catalogTtl=15000;
- const publicPages=new Set(['index','artists','artist','about','policy','404']);
+ const publicPages=new Set(['index','artists','artist','about','contact','policy','404']);
  const authPages=new Set(['login','register']);
  const customerPages=new Set(['account','book','booking','bookings']);
  const adminPages=new Set(['admin-profile','admin-dashboard','admin-partners','admin-partner-form','admin-slots','admin-orders','admin-users','admin-categories','admin-reviews']);
@@ -267,10 +273,10 @@ function installCore(payment){
   const page=typeof req.query.page==='string'?req.query.page:'';
   ensure(!page||publicPages.has(page)||authPages.has(page)||customerPages.has(page)||adminPages.has(page)||partnerPages.has(page),400,'Unknown page.');
   const id=typeof req.query.id==='string'&&req.query.id.length<=100?req.query.id:'';
-  const identity=page==='login'||page==='register'?req.fyaSession||await startSession(req,res,null):req.fyaSession;
+  const identity=(authPages.has(page)||page==='contact')?req.fyaSession||await startSession(req,res,null):req.fyaSession;
   const base={mapProvider:mapConfig(),csrf:identity?.csrf||'',me:safeAccount(req.me)};
   if(page==='index'||page==='artists')return res.json({...base,...await publicCatalog(page)});
-  if(authPages.has(page)||['about','policy','404','account','admin-profile'].includes(page)
+  if(authPages.has(page)||['about','contact','policy','404','account','admin-profile'].includes(page)
    ||(customerPages.has(page)&&role!=='customer')||(adminPages.has(page)&&role!=='admin')||(partnerPages.has(page)&&role!=='partner'))return res.json(base);
   const all=!page; // Existing API callers without page keep the legacy response.
   const session=all?(req.fyaSession||await startSession(req,res,null)):identity;
@@ -287,7 +293,7 @@ function installCore(payment){
   const ratingFilter=page==='artist'?{artistId:id,hidden:false}:privateReview?{deleted:{$ne:true}}:role==='partner'?{artistId,hidden:false}:{hidden:false};
   const [a,o,c,u,r,logs,reviewed]=await Promise.all([
    profilesNeeded?artists().find(artistFilter).sort({name:1}).toArray():[],
-   orderNeeded&&mine?booking().find(mine).sort({createdAt:-1}).toArray():[],
+   orderNeeded&&mine?booking().find({...mine,paidAt:{$exists:true}}).sort({createdAt:-1}).toArray():[],
    categoryNeeded?readCategories(privateCards):[],
    role==='admin'&&(all||page==='admin-users')?acct().find({role:'customer'},{projection:{passwordHash:0}}).sort({name:1}).toArray():[],
    reviewsNeeded?col('reviews').find(ratingFilter).sort({createdAt:-1}).toArray():[],
@@ -295,13 +301,15 @@ function installCore(payment){
    role==='customer'&&(all||page==='booking')?col('reviews').distinct('bookingId',{userId:who}):[]
   ]);
   const visible=new Set(c.map(x=>x.name));
+  const ownDetail=page==='booking'&&role==='customer'?o.find(x=>visibleBooking(x)&&(!id||x.id===id.replace(/^FMA-/i,"FYA-"))):null;
+  const bookingPortrait=ownDetail?await artists().findOne({id:ownDetail.artist,...canList},{projection:{_id:0,profilePhoto:1}}):null;
   const publicDetail=page==='artist'||page==='book';
   const cards=a.filter(x=>!publicDetail&&(privateCards||role==='partner')||visible.has(x.category)).map(x=>asArtist(x,privateCards));
   if(role==='customer'){
    const ids=new Set(cards.map(x=>x.id));
    for(const rec of o)if(!ids.has(rec.artist)){cards.push({id:rec.artist,name:rec.artistName,services:[],days:[],banned:true});ids.add(rec.artist);}
   }
-  res.json({...base,csrf:session?.csrf||'',artists:cards,orders:o.map(x=>({...orderView(x,role,who),...(role==='customer'?{reviewed:reviewed.includes(x.id)}:{})})),users:u.map(safeAccount),categories:c,reviews:r.map(reviewView),
+  res.json({...base,csrf:session?.csrf||'',artists:cards,orders:o.filter(visibleBooking).map(x=>({...orderView(x,role,who),...(role==='customer'?{reviewed:reviewed.includes(x.id),...(ownDetail?.id===x.id?{artistPhoto:bookingPortrait?.profilePhoto?.url||''}:{})}:{})})),users:u.map(safeAccount),categories:c,reviews:r.map(reviewView),
    weeklySlots:!publicDetail&&(role==='admin'||role==='partner')?Object.fromEntries(a.map(x=>[x.id,(x.slots||[]).map(s=>({...s,surcharge:rupee(s.surchargePaise)}))])):{},
    leaveDates:!publicDetail&&(role==='partner'||role==='admin')?Object.fromEntries(a.map(x=>[x.id,x.leaveDates||[]])):{},log:logs.map(x=>new Date(x.createdAt).toISOString()+' · '+x.action+' · '+x.target)});
  });
@@ -352,7 +360,7 @@ function installCore(payment){
    const d=isoOffset(base,offset);
    if(d>last)break;
    const day=evaluateDay(result.a,d,g,busy,from,to);
-   if(day.slots.length)dates.push({date:d,slots:day.slots});
+   if(day.slots.length)dates.push({date:d,slots:day.slots,confirmedSlots:day.confirmedSlots});
   }
   res.json({dates,minDate:base,maxDate:last,reason:dates.length?null:'empty',message:dates.length?'':slotMessage('empty')});
  });
@@ -388,15 +396,26 @@ function installCore(payment){
   }catch(e){await booking().updateOne({id:o.id,status:'Pending',razorpayOrderId:{$exists:false}},{$set:change({status:'Payment failed',paymentStatus:'Checkout could not start',holdUntil:timeNow()})});throw e;}
  });
  app.post('/api/bookings/:id/cancel',auth('customer'),csrf,async(req,res)=>{
-  const result=await booking().updateOne({id:req.params.id,userId:req.me.id,status:{$in:['Pending','Confirmed']},startAt:{$gt:timeNow()}},[{$set:{status:'Cancelled',cancelReason:'Customer cancelled',cancelledAt:timeNow(),refundStatus:{$cond:[{$ne:[{$ifNull:['$paidAt',null]},null]},'review',null]},updatedAt:timeNow()}}]);
-  ensure(result.matchedCount,409,'This booking cannot be cancelled.');
-  res.json({ok:true,message:'Booking cancelled. If you paid an advance, contact support for a refund review.'});
+  const now=timeNow(),filter={id:req.params.id,userId:req.me.id,status:'Confirmed',startAt:{$gt:now},paidAt:{$exists:true},cancelRequestedAt:{$exists:false}};
+  const result=await booking().updateOne(filter,{$set:change({cancelRequestedAt:now,cancelReason:'Customer cancelled',refundStatus:'review'})});
+  ensure(result.matchedCount,409,'This booking cannot be cancelled, or a request is already under review.');
+  res.status(202).json({ok:true,message:'Cancellation request sent for admin review.'});
+ });
+ app.post('/api/bookings/:id/approve-cancellation',auth('admin'),csrf,async(req,res)=>{
+  await tx(async session=>{
+   const o=await booking().findOne({id:req.params.id,status:'Confirmed',cancelRequestedAt:{$exists:true}},{session});
+   ensure(o&&o.cancelReason==='Customer cancelled'&&o.confirmedAt&&+o.cancelRequestedAt-+o.confirmedAt>=7*86400000&&!o.refundIntent,409,'This request is not eligible for cancellation without refund.');
+   const r=await booking().updateOne({id:o.id,status:'Confirmed',cancelRequestedAt:o.cancelRequestedAt,refundIntent:{$exists:false}},{$set:change({status:'Cancelled',cancelledAt:timeNow(),refundStatus:'Not due'})},{session});
+   ensure(r.modifiedCount===1,409,'The booking changed. Reload and review it again.');
+   await audit(req,'Approved cancellation without refund',o.id,session);
+  });reply(req,res);
  });
  app.post('/api/bookings/:id/status',auth('partner'),csrf,async(req,res)=>{
-  const {status}=get(z.object({status:z.enum(['On the way','In progress','Completed'])}),req.body);
-  const previous={'On the way':'Confirmed','In progress':'On the way',Completed:'In progress'}[status];
-  const r=await booking().updateOne({id:req.params.id,artist:req.me.artistId,status:previous},{$set:change({status})});
-  ensure(r.matchedCount,409,'This status change is not available.');reply(req,res);
+  get(z.object({status:z.literal('Completed'),balanceReceived:z.literal(true)}),req.body);
+  const now=timeNow();
+  const r=await booking().updateOne({id:req.params.id,artist:req.me.artistId,status:{$in:['Confirmed','On the way','In progress']},cancelRequestedAt:{$exists:false},refundIntent:{$exists:false},paidAt:{$exists:true},dateKey:{$lt:today()},endAt:{$lte:now}},
+   [{$set:{status:'Completed',completedAt:now,updatedAt:now,balancePaidAt:{$ifNull:['$balancePaidAt',now]}}}]);
+  ensure(r.matchedCount,409,'Complete the order after the appointment day ends, once the customer has paid the balance.');reply(req,res);
  });
  app.post('/api/bookings/:id/balance',auth('admin'),csrf,async(req,res)=>{
   await tx(async session=>{
@@ -646,6 +665,7 @@ async function start(){
  app.use('/api',sessionMiddleware);
  payment.mountRoutes();
  installCore(payment);
+ installContact(gmail,mailTransport);
  installAdmin();
  app.use('/api',(req,res)=>res.status(404).json({error:'This route does not exist.'}));
  app.use('/vendor/maplibre',express.static(path.join(__dirname,'node_modules','maplibre-gl','dist'),{fallthrough:false,maxAge:'1d'}));
@@ -737,7 +757,7 @@ function createRazorpayGateway(env=process.env,fetchImpl=globalThis.fetch) {
    const meta=data?.error, desc=String(meta?.description||'');
    if(response.status===401||/authentication failed|invalid api key|api key (?:provided )?is invalid|invalid key id|invalid credentials/i.test(desc))
     throw upstreamError(502,'RAZORPAY_AUTH','Razorpay rejected the credentials. Check that the key ID and secret are from the same account and mode.',details);
-   if(response.status===403||/account.{0,24}(?:not activated|disabled|suspended)|not authorised|not authorized|permission denied|kyc/i.test(desc))
+   if(response.status===403||/account.{0,24}(?:not activated|disabled|suspended)|not authorised|not authorized|permission denied|access denied|kyc/i.test(desc))
     throw upstreamError(502,'RAZORPAY_ACCESS','Razorpay did not allow this request. Check your account and payment mode in the Razorpay Dashboard.',details);
    if(operation==='create_order'&&(meta?.field==='receipt'||/receipt.{0,50}(?:duplicate|already|unique)/i.test(desc)))
     throw upstreamError(502,'RAZORPAY_RECEIPT','Razorpay rejected the order reference. Retry checkout with a new payment attempt.',details);
@@ -773,8 +793,9 @@ function createRazorpayGateway(env=process.env,fetchImpl=globalThis.fetch) {
  async function paymentsForOrder(orderId){
   requireId(orderId,'order');
   const collection=await request('/orders/'+orderId+'/payments');
-  if(!Array.isArray(collection?.items))throw error(502,'Payment provider returned an invalid payment collection.');
-  return collection.items.filter(p=>p.order_id===orderId&&id(p.id,'pay'));
+  if(!Array.isArray(collection?.items)||collection.items.some(p=>p?.order_id!==orderId||!id(p?.id,'pay')))
+   throw upstreamError(502,'RAZORPAY_RESPONSE','Razorpay returned an invalid payment collection. Try again shortly.',{operation:'read_payment_state'});
+  return collection.items;
  }
  function verifyCheckout(expectedOrderId,body){
   if(!enabled)throw error(503,'Online payments are not configured.');
@@ -889,6 +910,9 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
    }else if(refund.status==='processed'&&!intent){
     set.refundStatus='Processed';
    }
+   if(['pending','processed'].includes(refund.status)&&(owned&&intent?.mode==='admin'||b.cancelRequestedAt&&refund.status==='processed')&&['Confirmed','On the way','In progress'].includes(b.status)){
+    Object.assign(set,{status:'Cancelled',cancelledAt:b.cancelledAt||stamp(),cancelReason:b.cancelReason||intent?.reason||'Refunded after cancellation request'});
+   }
    if(!Object.keys(set).length)return b;
    set.updatedAt=stamp();
    await bookings.updateOne({id:b.id},{$set:set},{session});
@@ -985,7 +1009,7 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
    ensure(b&&b.userId===req.me.id,404,'Booking not found.');
    ensure(b.razorpayOrderId,409,'Payment has not been started for this booking.');
    requireMode(b);
-   if(b.razorpayPaymentId||!['Pending','Cancelled'].includes(b.status))return statusResponse(res,b);
+   if(b.razorpayPaymentId||!['Pending','Cancelled','Checkout closed'].includes(b.status))return statusResponse(res,b);
    // Single cross-process lookup lease per booking. Reading local state remains
    // cheap even if a customer retries immediately or opens multiple tabs.
    const leaseAt=stamp();
@@ -998,6 +1022,29 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
    ensure(captured.length<=1,409,'Multiple captured payments require a support review.');
    const result=captured.length?await settle(await gateway.paymentFor(captured[0].id),b):await byId(b.id)||b;
    statusResponse(res,result);
+  }));
+
+  app.post('/api/bookings/:id/abandon',auth('customer'),csrf,wrap(async(req,res)=>{
+   const b=await byId(req.params.id);
+   ensure(b&&b.userId===req.me.id,404,'Booking not found.');
+   if(b.status!=='Pending'||b.razorpayPaymentId){
+    return res.json({checking:Boolean(b.razorpayPaymentId),released:b.status==='Checkout closed'});
+   }
+   ensure(b.razorpayOrderId,409,'This checkout cannot be closed yet.');
+   requireMode(b);
+   const all=await gateway.paymentsForOrder(b.razorpayOrderId);
+   const captured=all.filter(p=>p.captured===true&&['captured','refunded'].includes(p.status));
+   ensure(captured.length<=1,409,'Multiple captured payments require a support review.');
+   if(captured.length){
+    await settle(await gateway.paymentFor(captured[0].id),b);
+    return res.json({checking:true,released:false});
+   }
+   if(all.some(p=>p.status==='authorized'))return res.json({checking:true,released:false});
+   // CAS protects a concurrent webhook. A genuinely late capture after release
+   // is reconciled and refunded by settle(), never used to displace a newer booking.
+   const closed=await bookings.updateOne({id:b.id,status:'Pending',razorpayPaymentId:{$exists:false}},
+    {$set:{status:'Checkout closed',paymentStatus:'Checkout closed',updatedAt:stamp()},$unset:{holdUntil:''}});
+   return res.json({checking:!closed.modifiedCount,released:!!closed.modifiedCount});
   }));
 
   app.post('/api/bookings/:id/refund',auth('admin'),csrf,wrap(async(req,res)=>{
@@ -1022,10 +1069,7 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
     const amount=req.body?.amountPaise??remaining;
     ensure(Number.isSafeInteger(amount)&&amount>=1&&amount<=remaining,422,'Refund must be within the remaining captured advance.');
     const at=stamp(),set={refundIntent:newIntent(live,amount,reason,'admin',req.me.id),refundStatus:'Requested',updatedAt:at};
-    if(!['Completed','In progress','Cancelled'].includes(live.status)){
-     Object.assign(set,{status:'Cancelled',cancelReason:reason,cancelledAt:at});
-     await releaseHold(live,session);
-    }
+    ensure(!(live.cancelRequestedAt&&live.confirmedAt&&+live.cancelRequestedAt-+live.confirmedAt>=7*86400000),409,'Use the cancellation approval for a request outside the refund window.');
     await bookings.updateOne({id:live.id},{$set:set,$unset:{holdUntil:''}},{session});
     if(audit)await audit(req,'Refund requested',live.id,session);
    });
@@ -1038,6 +1082,29 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
 }
 
 // End Razorpay module
+
+function installContact(config,transport){
+ let sending=0;
+ app.post('/api/contact',limit(5,15*60*1000),csrf,async(req,res)=>{
+  ensure(req.is('application/json'),415,'Use the contact form to send a message.');
+  const b=get(contactDef,req.body);
+  if(b.website)return res.json({ok:true}); // Off-screen field; automated form fillers are silently discarded.
+  ensure(config&&transport,503,'The contact form is temporarily unavailable. You can still email us directly.');
+  ensure(sending<4,503,'The contact form is busy. Try again shortly or email us directly.');
+  sending++;
+  try{
+   const info=await transport.sendMail({
+    from:{name:'Find Your Artist',address:config.user},to:{address:CONTACT_INBOX},
+    replyTo:{name:b.name,address:b.email},subject:'New message from Find Your Artist',
+    text:['Name: '+b.name,'Email: '+b.email,'','Message:',b.message].join('\n')
+   });
+   if(!info?.accepted?.length)throw Error('Recipient not accepted.');
+  }catch{
+   ensure(false,502,'We couldn’t confirm your message was sent. Try again later or email us directly.');
+  }finally{sending--;}
+  res.json({ok:true});
+ });
+}
 
 // Gmail is optional. A confirmed booking remains confirmed if SMTP is down.
 function gmailConfig(env){
