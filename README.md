@@ -92,6 +92,14 @@ npm run test:api
 
 The API suite starts a temporary local MongoDB replica set and uses an isolated database with mocked Razorpay and SMTP. Its first use downloads a MongoDB binary. Alternatively set **TEST_MONGODB_URI** to a disposable replica-set URI if that download is unavailable. Never point the test script at a live database. The payment unit tests do not contact Razorpay.
 
+### Homepage, mobile and cancellations
+
+- In **Admin → Partners**, use **Feature on home** to toggle the homepage section. Existing artists default to unfeatured. A featured artist still needs a visible category and cannot be banned. The public directory is separate.
+- Mobile artist portfolios show four photos in a two-column preview, with **View all** for the rest. The portrait is unchanged. The mobile bottom navigation uses **Sign in** or the signed-in role’s **Profile** link. Admin slot controls show AM/PM; stored times stay in 24-hour `HH:mm` for compatibility.
+- After confirmation, partners see only the customer's name and service address. Customer phone and email are not sent to partners.
+- Customer cancellation tiers are measured from booking confirmation: under 48 hours = full online advance refund; 48 hours to under seven days = 50%; seven days or later = none. Admin reviews and confirms the actual amount; the customer cancellation button does not move money. For older cancellations without recorded timestamps, check the booking records manually. Provider-requested late-capture handling is separate.
+- Public home and directory catalog data is cached in memory for up to 15 seconds and invalidated by site admin updates. This does not cache bookings, accounts, or live availability. Images are lazy-loaded where possible, and local static images may be reused for one hour. Page-specific responses avoid loading unrelated database records. Network or provider delays can still occur.
+
 Before accepting real bookings: run a Razorpay test checkout and refund from the hosted site; verify the webhook and HTTPS/geolocation; upload an ImageKit test photo; confirm your Pune coverage, public support numbers and client-approved legal/policy text; make a database backup; then obtain client sign-off and complete provider setup. A successful local test does not verify those external accounts. Sign-off, live deployment and final legal policy are outside this package.
 
 The optional `test/ui-contract.cjs` browser check uses Playwright with intercepted

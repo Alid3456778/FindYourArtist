@@ -95,6 +95,30 @@ async function main(){
   assert.equal((await must(guest('/api/nearby?lat=18.52&lng=73.85&pin=411038'))).artists.length,1);
   assert.equal((await must(guest('/api/nearby?lat=18.74&lng=73.85&pin=411038'))).artists.length,0);
   assert.ok(!JSON.stringify(await must(guest('/api/state'))).includes(profile.phone));
+  const feature='/api/admin/partners/'+id+'/featured';
+  const landing=()=>must(guest('/api/state?page=index'));
+  const cold=await fetch(origin+'/api/state?page=index');
+  assert.equal(cold.headers.get('set-cookie'),null,'a public catalog read must not write a guest session');
+  assert.equal(cold.headers.get('cache-control'),'no-store');
+  assert.deepEqual((await cold.json()).artists,[]);
+  await fail(guest(feature,{featured:true},'PATCH'),401);
+  await fail(a(feature,{featured:true},'PATCH'),403);
+  await fail(partner(feature,{featured:true},'PATCH'),403);
+  await fail(admin(feature,{featured:'true'},'PATCH'),400);
+  await must(admin(feature,{featured:true},'PATCH'));
+  const featured=(await landing()).artists;
+  assert.deepEqual(featured.map(x=>[x.id,x.featured]),[[id,true]],'feature invalidates a warmed homepage cache');
+  assert.equal(JSON.stringify(featured).includes(profile.phone),false);
+  assert.equal((await must(admin('/api/state?page=index'))).artists[0].email,undefined);
+  const dir=await must(guest('/api/state?page=artists'));
+  assert.equal(dir.artists[0].portfolioPhotos.length,0);
+  assert.equal(dir.orders,undefined,'directory omits booking history');
+  assert.equal((await must(guest('/api/state?page=admin-orders'))).orders,undefined);
+  await must(admin(feature,{featured:false},'PATCH'));
+  assert.deepEqual((await landing()).artists,[]);
+  assert.equal((await must(guest('/api/state?page=artists'))).artists[0].featured,false);
+  assert.match((await fetch(origin+'/assets/images/hero.webp')).headers.get('cache-control'),/max-age=3600/);
+
   const near=await must(guest('/api/nearby?lat=18.5204&lng=73.8567'));
   assert.deepEqual(near.artists.map(x=>x.id),[id]);
   assert.ok(near.artists.every(x=>!('lat' in x)&&!('lng' in x)));
@@ -120,6 +144,7 @@ async function main(){
   const winner=race[0].status===201?0:1,owner=[a,b][winner],stranger=[b,a][winner];
   const {bookingId,razorpay}=race[winner].data, base='/api/bookings/'+bookingId;
   assert.match(bookingId,/^FYA-\d{8}$/);assert.equal(razorpay.amount,70000);
+  assert.deepEqual((await must(partner('/api/state?page=partner-orders'))).orders.find(o=>o.id===bookingId).customer,{});
   await fail(stranger(base+'/receipt'),404);
   let state=await must(partner('/api/state'));assert.ok(!JSON.stringify(state.orders).includes(body.address));
   const payId=razorpay.order_id.replace('order_','pay_');
@@ -145,6 +170,16 @@ async function main(){
   assert.match(await must(owner(base+'/receipt')),/700\.00/);
   await fail(stranger(base+'/receipt'),404);
   state=await must(partner('/api/state'));assert.ok(JSON.stringify(state.orders).includes(body.address));assert.ok(!JSON.stringify(state.orders).includes(body.phone));
+  const dayNow=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const ordersCol=connection.db.collection('bookings');
+  await ordersCol.updateOne({id:bookingId},{$set:{dateKey:dayNow}});
+  try{
+   const visible=(await must(partner('/api/state?page=partner-order&id='+bookingId))).orders.find(o=>o.id===bookingId).customer;
+   assert.deepEqual(Object.keys(visible).sort(),['address','name']);
+   assert.match(visible.address,/12 Fixture Lane/);
+   assert.match(visible.name,/^Customer (one|two)$/);
+  }finally{await ordersCol.updateOne({id:bookingId},{$set:{dateKey:date}});}
+
   await fail(owner(base+'/status',{status:'Completed'}),403);
   await fail(partner(base+'/status',{status:'Completed'}),409);
   for(const status of ['On the way','In progress','Completed'])await must(partner(base+'/status',{status}));
@@ -179,7 +214,7 @@ async function main(){
   assert.equal((await must(owner('/api/state'))).orders.find(o=>o.id===bookingId).status,'Completed');
   await must(admin('/api/admin/partners/'+id+'/ban',{banned:true}));
   assert.equal((await must(guest('/api/nearby?lat=18.52&lng=73.85&pin=411038'))).artists.length,0);
-  console.log('PASS: real replica-set app, static UI, roles and CSRF, Pune radius, concurrent holds, single-service validation, open dates, verified webhook/callback replay, receipt and contact privacy, status transitions, balance, review, hold expiry, leave, ban, Gmail queue redirection/retry, and a redacted provider 502 that releases the hold.');
+  console.log('PASS: real replica-set app, static UI, roles and CSRF, Pune radius, concurrent holds, single-service validation, open dates, verified webhook/callback replay, receipt and contact privacy, cache invalidation and scoped state, status transitions, balance, review, hold expiry, leave, ban, Gmail queue redirection/retry, and a redacted provider 502 that releases the hold.');
  }catch(e){console.error(logs);throw e}
  finally{
   if(child&&child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),sleep(2500)]);if(child.exitCode===null)child.kill('SIGKILL')}

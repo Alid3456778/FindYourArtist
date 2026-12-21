@@ -159,22 +159,20 @@ const releaseHold=async()=>{};
 const asArtist=(a,privateView=false)=>{
  const services=(a.services||[]).filter(s=>s.active!==false);
  const out={id:a.id,name:a.name,category:a.category,area:a.area,services:services.map(s=>[s.name,rupee(s.pricePaise)]),
-  profilePhoto:a.profilePhoto?.url||'',portfolioPhotos:(a.portfolioPhotos||[]).map(i=>i.url),photo:'',days:a.days||[],banned:!!a.banned,radius:a.radius,years:a.years,bio:a.bio,
+  profilePhoto:a.profilePhoto?.url||'',portfolioPhotos:(a.portfolioPhotos||[]).map(i=>i.url),photo:'',days:a.days||[],banned:!!a.banned,featured:a.featured===true,radius:a.radius,years:a.years,bio:a.bio,
   rating:a.ratingCount?Number(a.ratingAvg).toFixed(1):'New',reviews:a.ratingCount||0,slotCount:(a.slots||[]).length};
  if(privateView){out.email=a.email;out.phone=a.phone;out.lng=a.baseLocation?.coordinates[0];out.lat=a.baseLocation?.coordinates[1];}
  return out;
 };
 const orderView=(o,role,viewerId)=>{
- const active=PAID.includes(o.status),contact=role!=='partner'||active;
- const customer=contact?{...o.customer}:{};
- if(role==='partner'){delete customer.email;if(today()!==o.dateKey)delete customer.phone;}
+ const customer=role==='partner'?(PAID.includes(o.status)?{name:o.customer?.name,address:o.customer?.address}:{}):{...o.customer};
  const advancePaid=o.paidAt?rupee(o.advancePaise):0;
  return {id:o.id,userId:role==='admin'?o.userId:undefined,artist:o.artist,artistName:o.artistName,requiresAdminReview:role==='admin'?!!o.requiresAdminReview:undefined,name:customer.name||'Customer',customer,
   own:o.userId===viewerId,service:o.items.map(i=>i.name).join(', '),items:o.items.map(i=>({name:i.name,price:rupee(i.pricePaise)})),
   slotStart:o.slotStart,slotEnd:o.slotEnd,date:cityFmt.format(o.startAt),dateKey:o.dateKey,
   time:formatTime.format(o.startAt)+'–'+formatTime.format(o.endAt),total:rupee(o.totalPaise),advancePaid,
   balance:!!o.balancePaidAt,balanceRemaining:['Cancelled','Refunded','Refund pending'].includes(o.status)||o.balancePaidAt?0:rupee(o.totalPaise-o.advancePaise),status:o.status==='Pending'&&o.holdUntil<=timeNow()?'Expired':o.status,
-  refundAmount:o.refundAmountPaise?rupee(o.refundAmountPaise):null,paymentStatus:o.status==='Pending'&&o.holdUntil<=timeNow()?'Hold expired':o.paymentStatus||'pending',refundStatus:o.refundStatus||null,bookedAt:o.createdAt};
+  refundAmount:o.refundAmountPaise?rupee(o.refundAmountPaise):null,paymentStatus:o.status==='Pending'&&o.holdUntil<=timeNow()?'Hold expired':o.paymentStatus||'pending',refundStatus:o.refundStatus||null,bookedAt:o.createdAt,...(role==='admin'?{confirmedAt:o.confirmedAt||null,cancelledAt:o.cancelledAt||null,cancelReason:o.cancelReason||null}:{})};
 };
 const reviewView=r=>({id:r.id,order:r.bookingId,name:r.name,artist:r.artistName,artistId:r.artistId,rating:r.rating,text:r.text,hidden:!!r.hidden});
 const servicesFor=(a,names)=>names.map(name=>a.services.find(s=>s.name===name&&s.active!==false));
@@ -232,28 +230,80 @@ function bookingDoc(a,slot,details,me,selected,sequence){
 }
 function installCore(payment){
  app.get('/api/health',(req,res)=>res.json({ok:true}));
- app.get('/api/state',limit(160,60000),async(req,res)=>{
-  const session=req.fyaSession||await startSession(req,res,null);
-  const role=req.me?.role, who=req.me?.id, artistId=req.me?.artistId;
-  const mine=role==='admin'?{}:role==='partner'?{artist:artistId}:role==='customer'?{userId:who}:null;
-  const [a,o,c,u,r,logs,reviewed]=await Promise.all([
-   artists().find(role==='admin'?{}:role==='partner'?{id:artistId}:{banned:{$ne:true}}).sort({name:1}).toArray(),
-   mine?booking().find(mine).sort({createdAt:-1}).toArray():[],
-   col('categories').find(role==='admin'?{}:{visible:true}).sort({name:1}).toArray(),
-   role==='admin'?acct().find({role:'customer'}).sort({name:1}).toArray():[],
-   col('reviews').find(role==='admin'?{deleted:{$ne:true}}:role==='partner'?{artistId,hidden:false}:{hidden:false}).sort({createdAt:-1}).toArray(),
-   role==='admin'?col('auditLogs').find().sort({createdAt:-1}).limit(25).toArray():[],
-   role==='customer'?col('reviews').distinct('bookingId',{userId:who}):[]
-  ]);
-  // Owners need a display name for their historical bookings even if the artist is hidden.
-  const visible=new Set(c.map(x=>x.name));
-  const cards=a.filter(x=>role==='admin'||role==='partner'||visible.has(x.category)).map(x=>asArtist(x,role==='admin'));
-  if(role==='customer'){
-   for(const rec of o)if(!cards.some(x=>x.id===rec.artist))cards.push({id:rec.artist,name:rec.artistName,services:[],days:[],banned:true});
+ const catalogCache=new Map();
+ const catalogTtl=15000;
+ const publicPages=new Set(['index','artists','artist','about','policy','404']);
+ const authPages=new Set(['login','register']);
+ const customerPages=new Set(['account','book','booking','bookings']);
+ const adminPages=new Set(['admin-profile','admin-dashboard','admin-partners','admin-partner-form','admin-slots','admin-orders','admin-users','admin-categories','admin-reviews']);
+ const partnerPages=new Set(['partner-orders','partner-order','partner-schedule','partner-profile']);
+ const mapConfig=()=>ENV.MAP_PROVIDER==='off'?{provider:'off'}:ENV.MAP_PROVIDER==='maptiler'?{provider:ENV.MAPTILER_PUBLIC_KEY?'maptiler':'off',key:ENV.MAPTILER_PUBLIC_KEY||undefined}:{provider:ENV.MAP_PROVIDER==='osm'?'osm':'openfreemap'};
+ const readCategories=(all=false)=>col('categories').find(all?{}:{visible:true},{projection:{_id:0,name:1,visible:1}}).sort({name:1}).toArray();
+ const browseProjection={_id:0,accountId:0,email:0,phone:0,baseLocation:0,bio:0,portfolioPhotos:0,leaveDates:0};
+ const canList={banned:{$ne:true}};
+ const publicCatalog=scope=>{
+  const hit=catalogCache.get(scope);
+  if(hit&&hit.until>Date.now())return hit.value;
+  const entry={until:Date.now()+catalogTtl,value:null};
+  entry.value=Promise.all([
+   artists().find(scope==='index'?{...canList,featured:true}:canList,{projection:browseProjection}).sort({name:1}).toArray(),
+   readCategories()
+  ]).then(([rows,categories])=>{
+   const visible=new Set(categories.map(x=>x.name));
+   return {artists:rows.filter(x=>visible.has(x.category)).map(x=>asArtist(x)),categories};
+  }).catch(err=>{if(catalogCache.get(scope)===entry)catalogCache.delete(scope);throw err});
+  catalogCache.set(scope,entry);
+  return entry.value;
+ };
+ // Cache only projected public catalog data, never sessions, reviews, booking data or availability.
+ app.use('/api',(req,res,next)=>{
+  if(req.method!=='GET'&&req.method!=='HEAD'&&(/^\/admin\/(?:partners|categories|reviews)(?:\/|$)/.test(req.path)||/^\/bookings\/[^/]+\/review$/.test(req.path))){
+   res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)catalogCache.clear();});
   }
-  res.json({mapProvider:ENV.MAP_PROVIDER==='off'?{provider:'off'}:ENV.MAP_PROVIDER==='maptiler'?{provider:ENV.MAPTILER_PUBLIC_KEY?'maptiler':'off',key:ENV.MAPTILER_PUBLIC_KEY||undefined}:{provider:ENV.MAP_PROVIDER==='osm'?'osm':'openfreemap'},csrf:session.csrf,me:safeAccount(req.me),artists:cards,orders:o.map(x=>({...orderView(x,role,who),...(role==='customer'?{reviewed:reviewed.includes(x.id)}:{})})),users:u.map(safeAccount),categories:c.map(x=>({name:x.name,visible:x.visible})),reviews:r.map(reviewView),
-   weeklySlots:role==='admin'||role==='partner'?Object.fromEntries(a.map(x=>[x.id,(x.slots||[]).map(s=>({...s,surcharge:rupee(s.surchargePaise)}))])):Object.fromEntries(a.map(x=>[x.id,Array.from({length:(x.slots||[]).length},()=>({}))])),
-   leaveDates:role==='partner'||role==='admin'?Object.fromEntries(a.map(x=>[x.id,x.leaveDates||[]])):{},log:logs.map(x=>new Date(x.createdAt).toISOString()+' · '+x.action+' · '+x.target)});
+  next();
+ });
+ app.get('/api/state',limit(160,60000),async(req,res)=>{
+  const role=req.me?.role, who=req.me?.id, artistId=req.me?.artistId;
+  const page=typeof req.query.page==='string'?req.query.page:'';
+  ensure(!page||publicPages.has(page)||authPages.has(page)||customerPages.has(page)||adminPages.has(page)||partnerPages.has(page),400,'Unknown page.');
+  const id=typeof req.query.id==='string'&&req.query.id.length<=100?req.query.id:'';
+  const identity=page==='login'||page==='register'?req.fyaSession||await startSession(req,res,null):req.fyaSession;
+  const base={mapProvider:mapConfig(),csrf:identity?.csrf||'',me:safeAccount(req.me)};
+  if(page==='index'||page==='artists')return res.json({...base,...await publicCatalog(page)});
+  if(authPages.has(page)||['about','policy','404','account','admin-profile'].includes(page)
+   ||(customerPages.has(page)&&role!=='customer')||(adminPages.has(page)&&role!=='admin')||(partnerPages.has(page)&&role!=='partner'))return res.json(base);
+  const all=!page; // Existing API callers without page keep the legacy response.
+  const session=all?(req.fyaSession||await startSession(req,res,null)):identity;
+  const mine=role==='admin'?{}:role==='partner'?{artist:artistId}:role==='customer'?{userId:who}:null;
+  const orderNeeded=all||['bookings','booking','admin-dashboard','admin-partners','admin-users','admin-orders'].includes(page)||partnerPages.has(page);
+  const categoryNeeded=all||['artist','book','admin-partner-form','admin-categories'].includes(page);
+  const profilesNeeded=all||!['bookings','booking','admin-categories','admin-reviews'].includes(page);
+  const onlyArtist=['artist','book','admin-partner-form','admin-slots'].includes(page);
+  const filters=page==='artist'||page==='book'?canList:role==='admin'?{}:role==='partner'?{id:artistId}:canList;
+  const artistFilter=onlyArtist?{...filters,id}:filters;
+  const privateCards=role==='admin'&&(all||adminPages.has(page));
+  const privateReview=role==='admin'&&(all||page==='admin-reviews');
+  const reviewsNeeded=all||page==='artist'||page==='admin-reviews';
+  const ratingFilter=page==='artist'?{artistId:id,hidden:false}:privateReview?{deleted:{$ne:true}}:role==='partner'?{artistId,hidden:false}:{hidden:false};
+  const [a,o,c,u,r,logs,reviewed]=await Promise.all([
+   profilesNeeded?artists().find(artistFilter).sort({name:1}).toArray():[],
+   orderNeeded&&mine?booking().find(mine).sort({createdAt:-1}).toArray():[],
+   categoryNeeded?readCategories(privateCards):[],
+   role==='admin'&&(all||page==='admin-users')?acct().find({role:'customer'},{projection:{passwordHash:0}}).sort({name:1}).toArray():[],
+   reviewsNeeded?col('reviews').find(ratingFilter).sort({createdAt:-1}).toArray():[],
+   role==='admin'&&(all||page==='admin-dashboard')?col('auditLogs').find().sort({createdAt:-1}).limit(25).toArray():[],
+   role==='customer'&&(all||page==='booking')?col('reviews').distinct('bookingId',{userId:who}):[]
+  ]);
+  const visible=new Set(c.map(x=>x.name));
+  const publicDetail=page==='artist'||page==='book';
+  const cards=a.filter(x=>!publicDetail&&(privateCards||role==='partner')||visible.has(x.category)).map(x=>asArtist(x,privateCards));
+  if(role==='customer'){
+   const ids=new Set(cards.map(x=>x.id));
+   for(const rec of o)if(!ids.has(rec.artist)){cards.push({id:rec.artist,name:rec.artistName,services:[],days:[],banned:true});ids.add(rec.artist);}
+  }
+  res.json({...base,csrf:session?.csrf||'',artists:cards,orders:o.map(x=>({...orderView(x,role,who),...(role==='customer'?{reviewed:reviewed.includes(x.id)}:{})})),users:u.map(safeAccount),categories:c,reviews:r.map(reviewView),
+   weeklySlots:!publicDetail&&(role==='admin'||role==='partner')?Object.fromEntries(a.map(x=>[x.id,(x.slots||[]).map(s=>({...s,surcharge:rupee(s.surchargePaise)}))])):{},
+   leaveDates:!publicDetail&&(role==='partner'||role==='admin')?Object.fromEntries(a.map(x=>[x.id,x.leaveDates||[]])):{},log:logs.map(x=>new Date(x.createdAt).toISOString()+' · '+x.action+' · '+x.target)});
  });
  app.post('/api/auth/register',loginLimit,csrf,async(req,res)=>{
   const b=get(profileDef.extend({password}),req.body);
@@ -338,7 +388,7 @@ function installCore(payment){
   }catch(e){await booking().updateOne({id:o.id,status:'Pending',razorpayOrderId:{$exists:false}},{$set:change({status:'Payment failed',paymentStatus:'Checkout could not start',holdUntil:timeNow()})});throw e;}
  });
  app.post('/api/bookings/:id/cancel',auth('customer'),csrf,async(req,res)=>{
-  const result=await booking().updateOne({id:req.params.id,userId:req.me.id,status:{$in:['Pending','Confirmed']},startAt:{$gt:timeNow()}},[{$set:{status:'Cancelled',cancelReason:'Customer cancelled',refundStatus:{$cond:[{$ne:[{$ifNull:['$paidAt',null]},null]},'review',null]},updatedAt:timeNow()}}]);
+  const result=await booking().updateOne({id:req.params.id,userId:req.me.id,status:{$in:['Pending','Confirmed']},startAt:{$gt:timeNow()}},[{$set:{status:'Cancelled',cancelReason:'Customer cancelled',cancelledAt:timeNow(),refundStatus:{$cond:[{$ne:[{$ifNull:['$paidAt',null]},null]},'review',null]},updatedAt:timeNow()}}]);
   ensure(result.matchedCount,409,'This booking cannot be cancelled.');
   res.json({ok:true,message:'Booking cancelled. If you paid an advance, contact support for a refund review.'});
  });
@@ -434,7 +484,7 @@ async function savePartner(req,res,editing){
    if(passwordHash)await col('sessions').deleteMany({userId:accountId},{session});
   }else{
    await acct().insertOne(stamp({id:accountId,name:b.name,email:b.email,phone:b.phone,passwordHash,role:'partner',artistId:partnerId}),{session});
-   await artists().insertOne(stamp({id:partnerId,accountId,...fields,banned:false,ratingAvg:0,ratingCount:0,leaveDates:[]}),{session});
+   await artists().insertOne(stamp({id:partnerId,accountId,...fields,banned:false,featured:false,ratingAvg:0,ratingCount:0,leaveDates:[]}),{session});
   }
   await audit(req,editing?'Updated partner':'Created partner',partnerId,session);
  });
@@ -451,6 +501,14 @@ function installAdmin(){
  });
  app.post('/api/admin/partners',auth('admin'),csrf,limit(20,60000),(req,res)=>savePartner(req,res,false));
  app.put('/api/admin/partners/:id',auth('admin'),csrf,limit(24,60000),(req,res)=>savePartner(req,res,true));
+ app.patch('/api/admin/partners/:id/featured',auth('admin'),csrf,async(req,res)=>{
+  const {featured}=get(z.object({featured:z.boolean()}),req.body);
+  await tx(async session=>{
+   const result=await artists().updateOne({id:req.params.id},{$set:change({featured})},{session});
+   ensure(result.matchedCount,404,'Partner not found.');
+   await audit(req,featured?'Featured artist on homepage':'Removed artist from homepage',req.params.id,session);
+  });reply(req,res);
+ });
  app.post('/api/admin/partners/:id/ban',auth('admin'),csrf,async(req,res)=>{
   const {banned}=get(z.object({banned:boolean}),req.body);
   await tx(async session=>{
@@ -592,7 +650,7 @@ async function start(){
  app.use('/api',(req,res)=>res.status(404).json({error:'This route does not exist.'}));
  app.use('/vendor/maplibre',express.static(path.join(__dirname,'node_modules','maplibre-gl','dist'),{fallthrough:false,maxAge:'1d'}));
  app.use('/vendor/leaflet',express.static(path.join(__dirname,'node_modules','leaflet','dist'),{fallthrough:false,maxAge:'1d'}));
- app.use(express.static(PUBLIC,{index:'index.html',dotfiles:'deny'}));
+ app.use(express.static(PUBLIC,{index:'index.html',dotfiles:'deny',setHeaders:(res,file)=>{if(/\.(?:webp|png|jpe?g|svg|woff2)$/i.test(file))res.set('Cache-Control','public, max-age=3600');}}));
  app.use((req,res)=>res.status(404).sendFile(path.join(PUBLIC,'404.html')));
  app.use((err,req,res,next)=>{
   if(res.headersSent)return next(err);
