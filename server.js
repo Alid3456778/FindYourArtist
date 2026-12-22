@@ -936,7 +936,8 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
     return live;
    }
    const now=stamp();
-   const active=!(payment.amount_refunded>0)&&live.status==='Pending'&&live.startAt>now&&(
+  //  const active=!(payment.amount_refunded>0)&&live.status==='Pending'&&live.startAt>now&&(
+  const active=!(payment.amount_refunded>0)&&['Pending','Checkout closed'].includes(live.status)&&live.startAt>now&&(
     await holdAvailable(live,session)||await lockHold(live,session)
    );
    const values={razorpayPaymentId:payment.id,paidAt:now,updatedAt:now,paymentStatus:'Captured'};
@@ -1041,7 +1042,9 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
     await settle(await gateway.paymentFor(captured[0].id),b);
     return res.json({checking:true,released:false});
    }
-   if(all.some(p=>p.status==='authorized'))return res.json({checking:true,released:false});
+  //  if(all.some(p=>p.status==='authorized'))return res.json({checking:true,released:false});
+  const inFlight=p=>p.status==='authorized'||(p.status==='created'&&Date.now()-p.created_at*1000<5*60000);
+  if(all.some(inFlight))return res.json({checking:true,released:false});
    // CAS protects a concurrent webhook. A genuinely late capture after release
    // is reconciled and refunded by settle(), never used to displace a newer booking.
    const closed=await bookings.updateOne({id:b.id,status:'Pending',razorpayPaymentId:{$exists:false}},

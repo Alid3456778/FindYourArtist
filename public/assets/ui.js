@@ -477,12 +477,16 @@ async function checkout(){
    }
   };
   closeCreatedAttempt=release;
-  const gateway=new Razorpay({...result.razorpay,name:'Find Your Artist',description:'Appointment advance',prefill:{name:profile.name,email:profile.email,contact:phone},modal:{ondismiss:release},
+  // const gateway=new Razorpay({...result.razorpay,name:'Find Your Artist',description:'Appointment advance',prefill:{name:profile.name,email:profile.email,contact:phone},modal:{ondismiss:release},
+  //  handler:async payment=>{finishing=true;checkoutPhase='Verifying your payment…';updateBook();try{await api(orderPath+'/verify','POST',payment);}catch(e){keepPaymentReference(result.bookingId,e);}finally{location.href=bookingUrl;}}
+  // });
+  // gateway.on('payment.failed',()=>{
+  //  try{gateway.close?.();}catch{}
+  //  void release();
+  // });
+  // checkoutPhase='';updateBook();gateway.open();
+    const gateway=new Razorpay({...result.razorpay,name:'Find Your Artist',description:'Appointment advance',prefill:{name:profile.name,email:profile.email,contact:phone},modal:{ondismiss:release},
    handler:async payment=>{finishing=true;checkoutPhase='Verifying your payment…';updateBook();try{await api(orderPath+'/verify','POST',payment);}catch(e){keepPaymentReference(result.bookingId,e);}finally{location.href=bookingUrl;}}
-  });
-  gateway.on('payment.failed',()=>{
-   try{gateway.close?.();}catch{}
-   void release();
   });
   checkoutPhase='';updateBook();gateway.open();
  }catch(e){
