@@ -61,6 +61,7 @@ const loginLimit=limit(20,15*60*1000), bookingLimit=limit(24,10*60*1000);
 app.disable('x-powered-by');
 if(ENV.TRUST_PROXY_HOPS)app.set('trust proxy',Number(ENV.TRUST_PROXY_HOPS));
 app.use(helmet({
+ crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
  referrerPolicy:{policy:'strict-origin-when-cross-origin'},
  strictTransportSecurity:secure?undefined:false,
  contentSecurityPolicy:{directives:{
