@@ -1,5 +1,12 @@
 'use strict';
 /* booking.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'booking',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead(me?.role==='customer'?(q.has('id')?orders.filter(o=>o.id===bookingId(q.get('id'))):orders.slice(0,1)):null);
+}
+
 function paymentReference(){
  try{
   const ref=sessionStorage.getItem('fya-payment-ref:'+bookingId(q.get('id')))||'';
@@ -8,7 +15,7 @@ function paymentReference(){
  }):'';
  }catch{return '';}
 }
-const checkingBooking=page==='booking'&&q.get('check')==='1'&&/^FYA-\d{8}$/.test(bookingId(q.get('id')));
+const checkingBooking=q.get('check')==='1'&&/^FYA-\d{8}$/.test(bookingId(q.get('id')));
 let bookingCheckExpired=false,bookingCheckMessage='';
 const checkingBookingView=()=>bookingCheckExpired?
  renderTemplate("booking-checkingbookingview", {
@@ -22,14 +29,16 @@ const checkingBookingView=()=>bookingCheckExpired?
   content_1: brushLoader('Checking for booking confirmation…'),
   paymentReference_2: paymentReference()
  });
-const pageView=()=>{const o=currentOrder();if(!o)return checkingBooking?checkingBookingView():views['404']();const done=o.status==='Completed';return renderTemplate("booking-pageview", {
+const pageView=()=>{const o=currentOrder();if(!o)return checkingBooking?checkingBookingView():missingPageView();const done=o.status==='Completed';return renderTemplate("booking-pageview", {
   content_1: o.status==='Confirmed'?renderTemplate("booking-pageview-item"):'',
   o_id_2: esc(o.id),
   content_3: o.status==='Confirmed'?renderTemplate("booking-pageview-item-2"):'Booking details',
   status_o_status_4: status(o.status),
   content_5: o.status==='Confirmed'&&o.cancelRequested?renderTemplate("booking-pageview-item-3"):'',
-  content_6: artistPortrait({name:o.artistName||artistBy(o.artist).name,profilePhoto:o.artistPhoto},'booking-portrait',false,true),
+  content_6: artistPortrait({name:o.artistName||artistBy(o.artist).name,profilePhoto:o.artistPhoto},'booking-portrait',false,false),
   o_service_7: esc(o.service),
+  item_details: serviceBreakdown(o,'booking-service-line'),
+  surcharge_details: o.surcharge?renderTemplate('booking-surcharge-line',{surcharge:money(o.surcharge)}):'',
   content_8: esc(o.artistName||artistBy(o.artist).name),
   o_date_o_time_9: esc(o.date+' · '+o.time),
   content_10: esc(personFor(o).address||'Address not recorded'),
@@ -84,15 +93,12 @@ async function submit(f){
 
 function render(){
  main.innerHTML=pageView();
- 
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{
- const preview=e.target.closest('[data-preview-photo]');
- if(preview){showPhoto(preview);return;}
  perform(e).catch(err=>toast(err.message));
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
@@ -103,18 +109,13 @@ main.addEventListener('submit',async e=>{
 });
 
 async function boot(){
-
  try{
-  
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("booking-boot-intro");return;}
+  if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
+  if(me?.role!=='customer'){renderShell();main.innerHTML=renderTemplate("booking-boot-intro");return;}
   renderShell();render();pollBooking();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("booking-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("booking-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("booking-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

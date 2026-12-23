@@ -5,7 +5,7 @@ const states=new WeakMap(),limit=6, size=135000, allowed=['image/jpeg','image/pn
 const isImage=v=>typeof v==='string'&&v.length<=size&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 const sourceOk=v=>isImage(v)||typeof v==='string'&&/^https:\/\/[^\s"<>]+$/i.test(v);
 const esc=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;');
-const previews=(p,imgs)=>[
+const previews=(p,imgs,marked=[])=>[
  p?renderTemplate("admin-partner-form-photos-previews", {
   p_1: esc(p)
  }):renderTemplate("admin-partner-form-photos-previews-2"),
@@ -13,12 +13,13 @@ const previews=(p,imgs)=>[
   x_1: esc(x),
   i_2: i+1,
   i_3: i,
-  i_4: i+1
+  i_4: i+1,
+  mark_5: marked.includes(x)?'portfolio-watermarked':'portfolio-watermark-fallback'
  })).join(''):renderTemplate("admin-partner-form-photos-previews-4")
 ];
 function markup(a){
  const p=sourceOk(a?.profilePhoto)?a.profilePhoto:'',g=Array.isArray(a?.portfolioPhotos)?a.portfolioPhotos.filter(sourceOk).slice(0,limit):[];
- const [av,ga]=previews(p,g);
+ const [av,ga]=previews(p,g,Array.isArray(a?.portfolioWatermarked)?a.portfolioWatermarked:[]);
  return renderTemplate("admin-partner-form-photos-markup", {
   av_1: av,
   ga_2: ga
@@ -46,10 +47,10 @@ async function compress(file,max){
 function bind(root){
  const form=root.querySelector('[data-fya-photos]');if(!form||states.has(form))return;
  const avatar=form.querySelector('[data-photo-avatar]'),gallery=form.querySelector('[data-photo-gallery]'),profile=form.querySelector('[data-photo-profile]'),portfolio=form.querySelector('[data-photo-portfolio]'),notice=form.querySelector('[data-photo-status]');
- const state={profilePhoto:avatar.querySelector('img')?.getAttribute('src')||'',portfolioPhotos:[...gallery.querySelectorAll('img')].map(x=>x.getAttribute('src')).filter(sourceOk),busy:false};
+ const state={profilePhoto:avatar.querySelector('img')?.getAttribute('src')||'',portfolioPhotos:[...gallery.querySelectorAll('img')].map(x=>x.getAttribute('src')).filter(sourceOk),watermarked:[...gallery.querySelectorAll('.portfolio-watermarked img')].map(x=>x.getAttribute('src')),busy:false};
  states.set(form,state);
  const draw=()=>{
-  [avatar.innerHTML,gallery.innerHTML]=previews(state.profilePhoto,state.portfolioPhotos);
+  [avatar.innerHTML,gallery.innerHTML]=previews(state.profilePhoto,state.portfolioPhotos,state.watermarked);
   profile.disabled=state.busy;portfolio.disabled=state.busy||state.portfolioPhotos.length>=limit;
   form.querySelectorAll('[data-photo-remove]').forEach(b=>b.disabled=state.busy);
  };

@@ -26,3 +26,15 @@
 }
 .stack, .form {grid-template-columns:minmax(0,1fr)}
 .scroll, .stack>*, .form>* {min-width:0}
+
+.category-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.category-delete {color:#a12839;border-color:#e9b6be;background:#fff7f8}
+.category-delete:hover {background:#fde9ed}
+.category-management button:disabled {opacity:.55;cursor:wait}
+.category-management td:first-child {overflow-wrap:anywhere}
+@media(max-width:650px){
+ .category-management table {min-width:0}
+ .category-management th,.category-management td {padding:9px 6px}
+ .category-actions {flex-direction:column;align-items:stretch}
+ .category-actions .btn {min-height:38px;padding:5px 10px;font-size:.85rem}
+}

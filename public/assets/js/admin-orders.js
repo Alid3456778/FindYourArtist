@@ -1,5 +1,12 @@
 'use strict';
 /* admin-orders.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'admin-orders',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead(me?.role==='admin'?(q.has('id')?orders.filter(o=>o.id===bookingId(q.get('id'))):orders):null);
+}
+
 const bookingRows=(items=orders,context='admin')=>items.map(o=>[context==='partner'?renderTemplate("admin-orders-bookingrows", {
   encodeURIComponent_o_id_1: encodeURIComponent(o.id),
   o_id_2: esc(o.id)
@@ -25,7 +32,7 @@ function refundReview(o){
  const isTimed=o.cancelReason==='Customer cancelled'&&o.confirmedAt&&requestedAt&&Number.isFinite(hours)&&hours>=0;
  const share=isTimed?(hours<48?100:hours<168?50:0):null;
  const suggestion=share===null?null:Math.max(0,Math.floor(Math.round(advancePaid(o)*100)*share/100)/100-(o.refundAmount||0));
- if(o.status==='Confirmed'&&o.cancelRequested&&share===0)return renderTemplate("admin-orders-refundreview", {
+ if(['Confirmed','Cancelled'].includes(o.status)&&o.cancelRequestedAt&&o.refundStatus!=='Not due'&&share===0)return renderTemplate("admin-orders-refundreview", {
   content_1: action('Approve cancellation without refund','approve-cancellation:'+o.id)
  });
  if(o.refundStatus==='Requested')return renderTemplate("admin-orders-refundreview-2", {
@@ -60,6 +67,8 @@ function showOrder(id){
   content_12: esc(partner.email||'Not on record'),
   partner_category_partner_area_13: esc(partner.category+' · '+partner.area),
   o_service_14: esc(o.service),
+  item_details: serviceBreakdown(o,'admin-orders-service-line'),
+  surcharge_details: o.surcharge?renderTemplate('admin-orders-surcharge-line',{surcharge:money(o.surcharge)}):'',
   o_dateKey_o_date_15: esc(o.dateKey||o.date),
   o_time_16: esc(o.time),
   o_paymentStatus_Pending_17: esc(o.paymentStatus||'Pending'),
@@ -72,7 +81,11 @@ function showOrder(id){
   content_22: o.refundStatus?renderTemplate("admin-orders-showorder-item-4", {
   content_1: esc(o.refundStatus==='Pending'?'Processing':o.refundStatus)
  }):'',
-  refundReview_o_23: refundReview(o)
+  refundReview_o_23: refundReview(o),
+  statusForm_24: renderTemplate("admin-orders-status-form", {
+   o_id_1: esc(o.id),
+   statusControl_2: select('Order status','newOrderStatus',bookingStatuses,o.status)
+  })
  });
  p.scrollIntoView({block:'nearest'});
 }
@@ -82,12 +95,23 @@ async function perform(e){
  const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='order'){showOrder(val);return;}
- if(act==='approve-cancellation'&&o?.cancelRequested&&confirm('Approve this cancellation without issuing a refund?')){await api('/bookings/'+encodeURIComponent(val)+'/approve-cancellation','POST',{});await reloadState('Cancellation approved.');return;}
+ if(act==='approve-cancellation'&&(o?.cancelRequested||o?.cancelRequestedAt)&&confirm('Approve this cancellation without issuing a refund?')){await api('/bookings/'+encodeURIComponent(val)+'/approve-cancellation','POST',{});await reloadState('Cancellation approved.');return;}
  if(act==='retry-refund'&&o?.refundStatus==='Requested'&&confirm('Retry the same refund request?')){await api('/bookings/'+encodeURIComponent(val)+'/refund','POST',{reason:'Retry recorded refund'});await reloadState('Refund checked.');return;}
  if(act==='balance'&&o&&confirm('Record that the remaining balance was paid directly to the partner?')){await api('/bookings/'+encodeURIComponent(val)+'/balance','POST');await reloadState('Balance payment recorded.');return;}
 }
 async function submit(f){
  const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
+ if(f.dataset.form==='order-status'){
+  const order=orders.find(o=>o.id===f.dataset.id),next=v('newOrderStatus');
+  if(!order||!bookingStatuses.includes(next))throw Error('Choose a valid order status.');
+  if(order.status===next){toast('That is already the order status.');return;}
+  const prompt=next==='Cancelled'?'Cancel this order and release the slot? No refund is issued by this action.':`Change this order to ${next}? This changes only the order status and does not record a payment.`;
+  if(confirm(prompt)){
+   await api('/bookings/'+encodeURIComponent(order.id)+'/status','POST',{status:next,reason:v('statusReason')});
+   await reloadState('Order status updated to '+next+'.');
+  }
+  return;
+ }
  if(f.dataset.form==='refund'){
   const amount=Number(v('refundAmount')),amountPaise=Math.round(amount*100);
   if(!Number.isSafeInteger(amountPaise)||amountPaise<1)throw Error('Enter a valid refund amount.');
@@ -97,7 +121,7 @@ async function submit(f){
 }
 main.addEventListener('change',e=>{
 const name=e.target.name;
-if(page==='admin-orders'&&name==='orderStatus')renderAdminOrders();
+if(name==='orderStatus')renderAdminOrders();
 });
 main.addEventListener('input',e=>{if(e.target.name==='orderQuery')renderAdminOrders();});
 
@@ -123,18 +147,13 @@ main.addEventListener('submit',async e=>{
 });
 
 async function boot(){
-
  try{
-  
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("admin-orders-boot-intro");return;}
+  if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
+  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-orders-boot-intro");return;}
   renderShell();render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
   if(q.get('id'))showOrder(bookingId(q.get('id')));
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("admin-orders-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("admin-orders-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-orders-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

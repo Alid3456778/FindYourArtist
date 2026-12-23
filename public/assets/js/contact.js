@@ -1,5 +1,12 @@
 'use strict';
 /* contact.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'contact',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead();
+}
+
 const pageView=()=>renderTemplate("contact-pageview-intro")+renderTemplate("contact-pageview", {
   profile_name_1: esc(profile.name),
   profile_email_2: esc(profile.email),
@@ -26,7 +33,6 @@ async function submit(f){
 
 function render(){
  main.innerHTML=pageView();
- 
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -45,18 +51,11 @@ main.addEventListener('submit',async e=>{
 });
 
 async function boot(){
-
  try{
-  
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("contact-boot-intro");return;}
   renderShell();render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("contact-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("contact-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("contact-boot-intro-2")+contactChannels();}
 }
 boot();

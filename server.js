@@ -30,7 +30,13 @@ const address=text(400), pin=z.string().regex(/^\d{6}$/), lat=z.coerce.number().
 const coords=z.object({lat,lng});
 const boolean=z.boolean();
 const slotDef=z.object({id:z.string().max(100).optional(),start:timeStr,end:timeStr,period:z.enum(['','Morning','Afternoon','Evening']).optional().default(''),surcharge:z.coerce.number().min(0).max(1000000).optional().default(0)});
-const serviceDef=z.tuple([text(100),z.coerce.number().positive().max(1000000)]);
+const maxServiceQuantity=100;
+const quantity=z.number().int().min(1).max(maxServiceQuantity);
+const servicePrice=z.coerce.number().min(0.01).max(1000000);
+// Accept legacy two-field service tuples and the new [name, unit price, maximum quantity] form.
+const serviceDef=z.union([z.tuple([text(100),servicePrice,quantity]),z.tuple([text(100),servicePrice])]);
+const serviceLimit=s=>s.maxQuantity??1;
+const itemQuantity=i=>i.quantity??1;
 const CONTACT_INBOX='findyourartist.in@gmail.com';
 const contactDef=z.object({name:z.string().trim().min(2).max(100).regex(/^[^\x00-\x1f\x7f]+$/),email,message:z.string().trim().min(10).max(3000),website:z.string().max(200).optional()});
 const profileDef=z.object({name:text(100),email,phone,address:opt(400)});
@@ -159,29 +165,41 @@ const holdAvailable=async(o,session)=>{
  return false;
 };
 const releaseHold=async()=>{};
-const asArtist=(a,privateView=false)=>{
+// MongoDB's immutable, unique ObjectId is distinct from the public routing UUID.
+const partnerCode=a=>a._id?'FYA-P-'+String(a._id).toUpperCase():undefined;
+const asArtist=(a,privateView=false,ownPartner=false)=>{
  const services=(a.services||[]).filter(s=>s.active!==false);
- const out={id:a.id,name:a.name,category:a.category,area:a.area,services:services.map(s=>[s.name,rupee(s.pricePaise)]),
-  profilePhoto:a.profilePhoto?.url||'',portfolioPhotos:(a.portfolioPhotos||[]).map(i=>i.url),photo:'',days:a.days||[],banned:!!a.banned,featured:a.featured===true,radius:a.radius,years:a.years,bio:a.bio,
+ const out={id:a.id,name:a.name,category:a.category,area:a.area,services:services.map(s=>[s.name,rupee(s.pricePaise),serviceLimit(s)]),
+  profilePhoto:a.profilePhoto?.url||'',portfolioPhotos:(a.portfolioPhotos||[]).map(i=>i.url),portfolioWatermarked:(a.portfolioPhotos||[]).filter(i=>i.watermarked===true).map(i=>i.url),photo:'',days:a.days||[],banned:!!a.banned,featured:a.featured===true,radius:a.radius,years:a.years,bio:a.bio,
   rating:a.ratingCount?Number(a.ratingAvg).toFixed(1):'New',reviews:a.ratingCount||0,slotCount:(a.slots||[]).length};
  if(privateView){out.email=a.email;out.phone=a.phone;out.lng=a.baseLocation?.coordinates[0];out.lat=a.baseLocation?.coordinates[1];}
+ if(privateView||ownPartner)out.partnerCode=partnerCode(a);
  return out;
 };
 const visibleBooking=o=>Boolean(o.paidAt&&(PAID.includes(o.status)||o.confirmedAt&&['Cancelled','Refunded','Refund pending'].includes(o.status)));
 const displayBookingStatus=o=>o.status==='Completed'?'Completed':PAID.includes(o.status)?'Confirmed':'Cancelled';
-const canCompleteBooking=o=>PAID.includes(o.status)&&o.status!=='Completed'&&o.paidAt&&!o.cancelRequestedAt&&!o.refundIntent&&o.dateKey<today()&&o.endAt<=timeNow();
+const canCompleteBooking=o=>PAID.includes(o.status)&&o.status!=='Completed'&&!!o.paidAt&&!o.cancelRequestedAt&&!o.refundIntent&&o.startAt<=timeNow();
 const orderView=(o,role,viewerId)=>{
  const customer=role==='partner'?(PAID.includes(o.status)?{name:o.customer?.name,address:o.customer?.address}:{}):{...o.customer};
  const advancePaid=o.paidAt?rupee(o.advancePaise):0;
  return {id:o.id,userId:role==='admin'?o.userId:undefined,artist:o.artist,artistName:o.artistName,requiresAdminReview:role==='admin'?!!o.requiresAdminReview:undefined,name:customer.name||'Customer',customer,
-  own:o.userId===viewerId,service:o.items.map(i=>i.name).join(', '),items:o.items.map(i=>({name:i.name,price:rupee(i.pricePaise)})),
+  own:o.userId===viewerId,service:o.items.map(i=>i.name+' × '+itemQuantity(i)).join(', '),
+  items:o.items.map(i=>({name:i.name,quantity:itemQuantity(i),price:rupee(i.pricePaise),unitPrice:rupee(i.pricePaise),lineTotal:rupee(i.pricePaise*itemQuantity(i))})),
+  itemCount:o.items.reduce((sum,i)=>sum+itemQuantity(i),0),surcharge:rupee(o.surchargePaise),
   slotStart:o.slotStart,slotEnd:o.slotEnd,date:cityFmt.format(o.startAt),dateKey:o.dateKey,
   time:formatTime.format(o.startAt)+'–'+formatTime.format(o.endAt),total:rupee(o.totalPaise),advancePaid,
   balance:!!o.balancePaidAt,balanceRemaining:['Cancelled','Refunded','Refund pending'].includes(o.status)||o.balancePaidAt?0:rupee(o.totalPaise-o.advancePaise),status:displayBookingStatus(o),cancelRequested:!!o.cancelRequestedAt&&displayBookingStatus(o)==='Confirmed',canComplete:role==='partner'&&canCompleteBooking(o),
   refundAmount:o.refundAmountPaise?rupee(o.refundAmountPaise):null,paymentStatus:o.paymentStatus||'Captured',refundStatus:o.refundStatus||null,bookedAt:o.createdAt,...(role==='admin'?{confirmedAt:o.confirmedAt||null,cancelRequestedAt:o.cancelRequestedAt||null,cancelledAt:o.cancelledAt||null,cancelReason:o.cancelReason||null}:{})};
 };
 const reviewView=r=>({id:r.id,order:r.bookingId,name:r.name,artist:r.artistName,artistId:r.artistId,rating:r.rating,text:r.text,hidden:!!r.hidden});
-const servicesFor=(a,names)=>names.map(name=>a.services.find(s=>s.name===name&&s.active!==false));
+function servicesFor(a,selections){
+ return selections.map(({name,quantity})=>{
+  const s=a.services.find(s=>s.name===name&&s.active!==false);
+  ensure(s,422,'A selected service is not available.');
+  ensure(quantity<=serviceLimit(s),422,'Quantity exceeds the maximum for '+s.name+'.');
+  return {name:s.name,pricePaise:s.pricePaise,quantity,lineTotalPaise:s.pricePaise*quantity};
+ });
+}
 const weekday=d=>dayNames[new Date(d+'T12:00:00Z').getUTCDay()];
 const slotShape=s=>({id:s.id,start:s.start,end:s.end,period:s.period,surcharge:rupee(s.surchargePaise)});
 const SLOT_MESSAGES={
@@ -221,16 +239,18 @@ async function calendarBookings(id,start,end){
 }
 const isoOffset=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const slotMessage=reason=>reason?SLOT_MESSAGES[reason]||SLOT_MESSAGES.empty:'';
-const singleService=z.object({
+const selectedService=z.union([text(100).transform(name=>({name,quantity:1})),z.object({name:text(100),quantity})]);
+const bookingServices=z.object({
  service:text(100).optional(),
- services:z.array(text(100)).length(1,'Choose exactly one service per booking.').optional()
+ services:z.array(selectedService).min(1).max(30).optional()
 }).superRefine((b,ctx)=>{
- if(!b.service&&!b.services)ctx.addIssue({code:'custom',path:['service'],message:'Choose one service.'});
- if(b.service&&b.services&&b.services[0]!==b.service)ctx.addIssue({code:'custom',path:['service'],message:'Choose exactly one service.'});
-});
+ if(Boolean(b.service)===Boolean(b.services))ctx.addIssue({code:'custom',path:['services'],message:'Choose one or more services using a single selection format.'});
+ if(b.services&&new Set(b.services.map(s=>s.name.toLowerCase())).size!==b.services.length)ctx.addIssue({code:'custom',path:['services'],message:'Select each service only once.'});
+}).transform(b=>b.services||[{name:b.service,quantity:1}]);
 function bookingDoc(a,slot,details,me,selected,sequence){
- const totalPaise=selected.reduce((sum,s)=>sum+s.pricePaise,slot.surchargePaise||0);
- return stamp({id:'FYA-'+sequence.toString().padStart(8,'0'),razorpayReceipt:'fya-'+randomBytes(16).toString('hex'),userId:me.id,artist:a.id,artistName:a.name,items:selected.map(s=>({name:s.name,pricePaise:s.pricePaise})),surchargePaise:slot.surchargePaise||0,
+ const totalPaise=selected.reduce((sum,s)=>sum+s.lineTotalPaise,slot.surchargePaise||0);
+ ensure(Number.isSafeInteger(totalPaise)&&totalPaise>0,422,'Invalid booking total.');
+ return stamp({id:'FYA-'+sequence.toString().padStart(8,'0'),razorpayReceipt:'fya-'+randomBytes(16).toString('hex'),userId:me.id,artist:a.id,artistName:a.name,items:selected,surchargePaise:slot.surchargePaise||0,
   dateKey:details.date,slotId:slot.id,slotStart:slot.start,slotEnd:slot.end,startAt:at(details.date,slot.start),endAt:at(details.date,slot.end),totalPaise,advancePaise:Math.round(totalPaise/5),
   customer:{name:me.name,email:me.email,phone:details.phone,address:details.address+', '+details.pin},pin:details.pin,location:geo(details.lat,details.lng),
   status:'Pending',holdUntil:new Date(Date.now()+10*60000)});
@@ -245,7 +265,13 @@ function installCore(payment){
  const adminPages=new Set(['admin-profile','admin-dashboard','admin-partners','admin-partner-form','admin-slots','admin-orders','admin-users','admin-categories','admin-reviews']);
  const partnerPages=new Set(['partner-orders','partner-order','partner-schedule','partner-profile']);
  const mapConfig=()=>ENV.MAP_PROVIDER==='off'?{provider:'off'}:ENV.MAP_PROVIDER==='maptiler'?{provider:ENV.MAPTILER_PUBLIC_KEY?'maptiler':'off',key:ENV.MAPTILER_PUBLIC_KEY||undefined}:{provider:ENV.MAP_PROVIDER==='osm'?'osm':'openfreemap'};
- const readCategories=(all=false)=>col('categories').find(all?{}:{visible:true},{projection:{_id:0,name:1,visible:1}}).sort({name:1}).toArray();
+ // Order by addition, not the category name. Existing documents fall back to creation time.
+ const readCategories=(all=false)=>col('categories').aggregate([
+  {$match:{deletedAt:{$exists:false},...(all?{}:{visible:true})}},
+  {$addFields:{catalogAddedAt:{$ifNull:['$addedAt','$createdAt']}}},
+  {$sort:{catalogAddedAt:1,_id:1}},
+  {$project:{_id:0,name:1,visible:1}}
+ ]).toArray();
  const browseProjection={_id:0,accountId:0,email:0,phone:0,baseLocation:0,bio:0,portfolioPhotos:0,leaveDates:0};
  const canList={banned:{$ne:true}};
  const publicCatalog=scope=>{
@@ -305,7 +331,7 @@ function installCore(payment){
   const ownDetail=page==='booking'&&role==='customer'?o.find(x=>visibleBooking(x)&&(!id||x.id===id.replace(/^FMA-/i,"FYA-"))):null;
   const bookingPortrait=ownDetail?await artists().findOne({id:ownDetail.artist,...canList},{projection:{_id:0,profilePhoto:1}}):null;
   const publicDetail=page==='artist'||page==='book';
-  const cards=a.filter(x=>!publicDetail&&(privateCards||role==='partner')||visible.has(x.category)).map(x=>asArtist(x,privateCards));
+  const cards=a.filter(x=>!publicDetail&&(privateCards||role==='partner')||visible.has(x.category)).map(x=>asArtist(x,privateCards,role==='partner'&&!publicDetail&&x.id===artistId&&(all||partnerPages.has(page))));
   if(role==='customer'){
    const ids=new Set(cards.map(x=>x.id));
    for(const rec of o)if(!ids.has(rec.artist)){cards.push({id:rec.artist,name:rec.artistName,services:[],days:[],banned:true});ids.add(rec.artist);}
@@ -375,7 +401,7 @@ function installCore(payment){
  });
  app.post('/api/bookings',auth('customer'),bookingLimit,csrf,async(req,res)=>{
   const b=get(coords.extend({artistId:id,date:dateStr,slotId:id,address,pin,phone}),req.body);
-  const service=get(singleService,req.body);
+  const selections=get(bookingServices,req.body);
   ensure(puneBox(geo(b.lat,b.lng))&&pinIsPune(b.pin),422,'Bookings are only available in the Pune service area.');
   if(!payment.paymentsEnabled)throw Object.assign(new Error('Online checkout is not configured. Contact support.'),{status:503,publicCode:'RAZORPAY_NOT_CONFIGURED',operation:'create_order'});
   const sequence=await col('sequences').findOneAndUpdate({_id:'bookings'},{$inc:{value:1}},{returnDocument:'after'});
@@ -385,7 +411,7 @@ function installCore(payment){
    ensure(reachable(a,geo(b.lat,b.lng))&&await col('categories').findOne({name:a.category,visible:true},{session,projection:{_id:1}}),422,'Not available in your area yet.');
    const s=a.slots.find(x=>x.id===b.slotId);
    ensure(s,409,'That slot is not available anymore.');
-   const selected=servicesFor(a,[service.service||service.services[0]]);ensure(selected[0],422,'That service is not available.');
+   const selected=servicesFor(a,selections);
    const o=bookingDoc(a,s,b,req.me,selected,sequence.value);
    ensure(+o.startAt>=minDate()&&+o.startAt<=maxDate(),422,'Choose a slot between 3 hours and 30 days from now.');
    ensure(scheduleAllows(o,a)&&canFit(o,a,await nearbyOrders(o,session)),409,'That time is no longer available.');
@@ -404,19 +430,53 @@ function installCore(payment){
  });
  app.post('/api/bookings/:id/approve-cancellation',auth('admin'),csrf,async(req,res)=>{
   await tx(async session=>{
-   const o=await booking().findOne({id:req.params.id,status:'Confirmed',cancelRequestedAt:{$exists:true}},{session});
+   const o=await booking().findOne({id:req.params.id,status:{$in:['Confirmed','Cancelled']},cancelRequestedAt:{$exists:true},refundStatus:{$ne:'Not due'}},{session});
    ensure(o&&o.cancelReason==='Customer cancelled'&&o.confirmedAt&&+o.cancelRequestedAt-+o.confirmedAt>=7*86400000&&!o.refundIntent,409,'This request is not eligible for cancellation without refund.');
-   const r=await booking().updateOne({id:o.id,status:'Confirmed',cancelRequestedAt:o.cancelRequestedAt,refundIntent:{$exists:false}},{$set:change({status:'Cancelled',cancelledAt:timeNow(),refundStatus:'Not due'})},{session});
+   const now=timeNow();
+   const r=await booking().updateOne({id:o.id,status:o.status,cancelRequestedAt:o.cancelRequestedAt,refundIntent:{$exists:false}},{$set:change({status:'Cancelled',cancelledAt:o.cancelledAt||now,refundStatus:'Not due',...(o.status==='Confirmed'?{statusChangedAt:now}:{})})},{session});
    ensure(r.modifiedCount===1,409,'The booking changed. Reload and review it again.');
    await audit(req,'Approved cancellation without refund',o.id,session);
   });reply(req,res);
  });
- app.post('/api/bookings/:id/status',auth('partner'),csrf,async(req,res)=>{
-  get(z.object({status:z.literal('Completed'),balanceReceived:z.literal(true)}),req.body);
-  const now=timeNow();
-  const r=await booking().updateOne({id:req.params.id,artist:req.me.artistId,status:{$in:['Confirmed','On the way','In progress']},cancelRequestedAt:{$exists:false},refundIntent:{$exists:false},paidAt:{$exists:true},dateKey:{$lt:today()},endAt:{$lte:now}},
-   [{$set:{status:'Completed',completedAt:now,updatedAt:now,balancePaidAt:{$ifNull:['$balancePaidAt',now]}}}]);
-  ensure(r.matchedCount,409,'Complete the order after the appointment day ends, once the customer has paid the balance.');reply(req,res);
+ app.post('/api/bookings/:id/status',auth('partner','admin'),csrf,async(req,res)=>{
+  if(req.me.role==='partner'){
+   ensure(req.body?.status==='Completed',403,'Partners may only complete an order. Cancellation and other status changes require an admin.');
+   get(z.object({status:z.literal('Completed'),balanceReceived:z.literal(true)}),req.body);
+   const now=timeNow();
+   const r=await booking().updateOne({id:req.params.id,artist:req.me.artistId,status:{$in:['Confirmed','On the way','In progress']},cancelRequestedAt:{$exists:false},refundIntent:{$exists:false},paidAt:{$type:'date'},startAt:{$lte:now}},
+    [{$set:{status:'Completed',completedAt:now,statusChangedAt:now,updatedAt:now,balancePaidAt:{$ifNull:['$balancePaidAt',now]}}}]);
+   ensure(r.matchedCount,409,'The appointment must have started, work must be complete, and the customer must have paid the balance. Contact admin about cancellation requests.');return reply(req,res);
+  }
+  const {status,reason}=get(z.object({status:z.enum(['Confirmed','Completed','Cancelled']),reason:z.string().trim().min(3).max(280)}),req.body);
+  await tx(async session=>{
+   const o=await booking().findOne({id:req.params.id},{session});
+   ensure(o&&visibleBooking(o),404,'Paid order not found.');
+   if(displayBookingStatus(o)===status)return;
+   const a=await lockArtist(o.artist,session);
+   const now=timeNow(),restoring=displayBookingStatus(o)==='Cancelled'&&status!=='Cancelled';
+   if(status!=='Cancelled'){
+    ensure(!o.refundIntent,409,'An order with an initiated refund cannot be changed back to active.');
+    if(restoring){
+     ensure(o.confirmedAt&&!o.razorpayRefundId&&!o.refundAmountPaise&&!(o.processedRefunds||[]).length&&!['Requested','Pending','Processed','Failed','Requires review'].includes(o.refundStatus)&&!['Refunded','Partially refunded'].includes(o.paymentStatus),409,'An order with any initiated or processed refund cannot be reactivated.');
+     ensure(a?.baseLocation&&canFit(o,a,await nearbyOrders(o,session)),409,'The appointment now conflicts with another booking.');
+     if(o.startAt>now)ensure(scheduleAllows(o,a),409,'The original appointment is no longer on the available schedule.');
+    }
+   }
+   const set={status,statusChangedAt:now,updatedAt:now,adminStatusReason:reason},unset={};
+   if(status==='Cancelled'){
+    set.cancelledAt=now;set.cancelReason=o.cancelReason||'Admin status override';
+   }else{
+    // An explicit admin override resolves any prior cancellation review, not the financial record.
+    if(o.cancelRequestedAt)unset.cancelRequestedAt='';
+    if(o.cancelledAt)unset.cancelledAt='';
+    if(o.cancelReason)unset.cancelReason='';
+    if(['review','Not due'].includes(o.refundStatus))unset.refundStatus='';
+   }
+   if(status==='Completed')set.completedAt=now;
+   else if(o.completedAt)unset.completedAt='';
+   await booking().updateOne({id:o.id},{$set:set,...(Object.keys(unset).length?{$unset:unset}:{})},{session});
+   await audit(req,'Changed order status '+displayBookingStatus(o)+' → '+status+': '+reason,o.id,session);
+  });reply(req,res);
  });
  app.post('/api/bookings/:id/balance',auth('admin'),csrf,async(req,res)=>{
   await tx(async session=>{
@@ -441,7 +501,7 @@ function installCore(payment){
   const v=orderView(o,req.me.role,req.me.id);
   const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money=n=>'INR '+Number(n).toFixed(2);
-  const lines=[['Booking',v.id],['Customer',v.customer.name],['Partner',o.artistName],['Services',v.service],['Appointment',v.dateKey+' '+v.time],['Service address',v.customer.address],['Status',v.status],['Total',money(v.total)],['Advance paid',money(v.advancePaid)],['Balance remaining',money(v.balanceRemaining)],...(v.refundAmount?[['Refunded',money(v.refundAmount)]]:[])];
+  const lines=[['Booking',v.id],['Customer',v.customer.name],['Partner',o.artistName],['Services',v.service],...v.items.map(i=>[i.name, i.quantity+' × '+money(i.unitPrice)+' = '+money(i.lineTotal)]),...(v.surcharge?[['Slot surcharge',money(v.surcharge)]]:[]),['Appointment',v.dateKey+' '+v.time],['Service address',v.customer.address],['Status',v.status],['Total',money(v.total)],['Advance paid',money(v.advancePaid)],['Balance remaining',money(v.balanceRemaining)],...(v.refundAmount?[['Refunded',money(v.refundAmount)]]:[])];
   // Keep the same public contact markup used on the booking page.
   const src=require('node:fs').readFileSync(path.join(PUBLIC,'booking.html'),'utf8');
   const contactSource=(src.match(/<template\s+id="booking-support"[^>]*>([\s\S]*?)<\/template>/)?.[1]||'').replace(/<!--[\s\S]*?-->/g,'');
@@ -454,7 +514,7 @@ async function refreshRating(id,session){
  await artists().updateOne({id},{$set:change({ratingAvg:x?.avg||0,ratingCount:x?.n||0})},{session});
 }
 const photoData=z.string().max(2_000_000).nullable().optional();
-async function uploadPhoto(input,old){
+async function uploadPhoto(input,old,portfolio=false){
  if(!input)return null;
  if(old?.url===input)return old;
  const m=/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(input);
@@ -466,7 +526,8 @@ async function uploadPhoto(input,old){
   const im=sharp(Buffer.from(m[2],'base64'),{limitInputPixels:20_000_000});
   const metadata=await im.metadata();
   ensure(['jpeg','png','webp'].includes(metadata.format)&&(!metadata.pages||metadata.pages===1),422,'Invalid image format.');
-  bytes=await im.rotate().resize({width:1200,height:1200,fit:'inside',withoutEnlargement:true}).webp({quality:82}).toBuffer();
+  const normalized=im.rotate().resize({width:1200,height:1200,fit:'inside',withoutEnlargement:true});
+  bytes=portfolio?await require('./lib/portfolio-watermark.cjs').watermarkPortfolio(await normalized.png().toBuffer()):await normalized.webp({quality:82}).toBuffer();
  }catch{ensure(false,422,'This image could not be opened.');}
  const form=new FormData();
  form.append('file',new Blob([bytes],{type:'image/webp'}),'photo.webp');
@@ -474,7 +535,7 @@ async function uploadPhoto(input,old){
  const r=await fetch('https://upload.imagekit.io/api/v1/files/upload',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(ENV.IMAGEKIT_PRIVATE_KEY+':').toString('base64')},body:form,signal:AbortSignal.timeout(15000)});
  const data=await r.json().catch(()=>null);
  ensure(r.ok&&typeof data?.fileId==='string'&&/^https:\/\//.test(data?.url||''),502,'Image upload failed. Please retry.');
- return {url:data.url,fileId:data.fileId};
+ return {url:data.url,fileId:data.fileId,...(portfolio?{watermarked:true}:{})};
 }
 const partnerForm=z.object({name:text(100),email,phone,password:z.union([password,z.literal('')]).optional(),bio:opt(600),category:text(100),area:text(120),radius:z.coerce.number().min(1).max(50),years:z.coerce.number().int().min(0).max(80),lat,lng,
  days:z.array(z.enum(dayNames)).max(7),services:z.array(serviceDef).min(1).max(30),slots:z.array(slotDef).max(48),profilePhoto:photoData,portfolioPhotos:z.array(photoData).max(6).optional()});
@@ -488,15 +549,22 @@ async function savePartner(req,res,editing){
  ensure(new Set(slots.map(s=>s.id)).size===slots.length&&slots.every((x,i)=>x.start<x.end&&(!i||slots[i-1].end<=x.start)),422,'Slots must have valid, non-overlapping time ranges.');
  const partnerId=editing?req.params.id:randomUUID(), old=editing?await artists().findOne({id:partnerId}):null;
  ensure(!editing||old,404,'Partner not found.');
- ensure(await col('categories').findOne({name:b.category}),422,'Choose an existing category.');
+ // A deleted category may remain on its existing partner until reassigned or restored.
+ // New assignments must reference a category that has not been deleted.
+ const categoryUnchanged=old?.category===b.category;
+ ensure(categoryUnchanged||await col('categories').findOne({name:b.category,deletedAt:{$exists:false}}),422,'Choose an existing category.');
  const collision=await acct().findOne({$or:[{email:b.email},{phone:b.phone}],...(old?{id:{$ne:old.accountId}}:{})},{projection:{_id:1}});
  ensure(!collision,409,'An account already uses that email or phone.');
  const profilePhoto=b.profilePhoto===undefined?old?.profilePhoto||null:await uploadPhoto(b.profilePhoto,old?.profilePhoto);
- const portfolioPhotos=b.portfolioPhotos===undefined?old?.portfolioPhotos||[]:(await Promise.all(b.portfolioPhotos.map(x=>uploadPhoto(x,old?.portfolioPhotos?.find(y=>y.url===x))))).filter(Boolean);
+ const portfolioPhotos=b.portfolioPhotos===undefined?old?.portfolioPhotos||[]:(await Promise.all(b.portfolioPhotos.map(x=>uploadPhoto(x,old?.portfolioPhotos?.find(y=>y.url===x),true)))).filter(Boolean);
  const passwordHash=b.password?await bcrypt.hash(b.password,12):null;
  const accountId=old?.accountId||randomUUID();
- const fields={name:b.name,email:b.email,phone:b.phone,bio:b.bio,category:b.category,area:b.area,radius:b.radius,years:b.years,days:b.days,baseLocation:location,slots,profilePhoto,portfolioPhotos,services:b.services.map(([name,p])=>({name,pricePaise:paise(p),active:true}))};
+ const fields={name:b.name,email:b.email,phone:b.phone,bio:b.bio,category:b.category,area:b.area,radius:b.radius,years:b.years,days:b.days,baseLocation:location,slots,profilePhoto,portfolioPhotos,services:b.services.map(([name,p,maxQuantity=1])=>({name,pricePaise:paise(p),maxQuantity,active:true}))};
  await tx(async session=>{
+  if(!categoryUnchanged){
+   const category=await col('categories').updateOne({name:b.category,deletedAt:{$exists:false}},{$inc:{assignmentRevision:1}},{session});
+   ensure(category.matchedCount,422,'Choose an existing category.');
+  }
   if(editing){
    ensure(await lockArtist(partnerId,session),404,'Partner not found.');
    await artists().updateOne({id:partnerId},{$set:change(fields)},{session});
@@ -559,14 +627,34 @@ function installAdmin(){
  });
  app.post('/api/admin/categories',auth('admin'),csrf,async(req,res)=>{
   const {name}=get(z.object({name:text(45)}),req.body);
-  await tx(async session=>{await col('categories').insertOne(stamp({name,key:name.toLowerCase(),visible:true}),{session});await audit(req,'Created category',name,session);});
+  await tx(async session=>{
+   const key=name.toLowerCase(),existing=await col('categories').findOne({key},{session});
+   if(existing){
+    ensure(existing.deletedAt,409,'That category already exists.');
+    // Keep the original spelling so existing partner references remain valid.
+    await col('categories').updateOne({_id:existing._id},{$set:change({visible:true,addedAt:timeNow()}),$unset:{deletedAt:''}},{session});
+    await audit(req,'Restored category',existing.name,session);
+   }else{
+    await col('categories').insertOne(stamp({name,key,visible:true}),{session});
+    await audit(req,'Created category',name,session);
+   }
+  });
   res.status(201).json({ok:true});
  });
  app.patch('/api/admin/categories/:name',auth('admin'),csrf,async(req,res)=>{
   const {visible}=get(z.object({visible:boolean}),req.body);
   await tx(async session=>{
-   const r=await col('categories').updateOne({name:req.params.name},{$set:change({visible})},{session});ensure(r.matchedCount,404,'Category not found.');
+   const r=await col('categories').updateOne({name:req.params.name,deletedAt:{$exists:false}},{$set:change({visible})},{session});ensure(r.matchedCount,404,'Category not found.');
    await audit(req,visible?'Showed category':'Hid category',req.params.name,session);
+  });reply(req,res);
+ });
+ app.delete('/api/admin/categories/:name',auth('admin'),csrf,async(req,res)=>{
+  await tx(async session=>{
+   // Preserve the category key (including built-in categories across restarts).
+   // Existing partner and booking records remain intact.
+   const r=await col('categories').updateOne({name:req.params.name,deletedAt:{$exists:false}},{$set:change({visible:false,deletedAt:timeNow()})},{session});
+   ensure(r.matchedCount,404,'Category not found.');
+   await audit(req,'Deleted category',req.params.name,session);
   });reply(req,res);
  });
  app.post('/api/admin/reviews/:id/visibility',auth('admin'),csrf,async(req,res)=>updateReview(req,res,false));
@@ -583,9 +671,85 @@ async function updateReview(req,res,remove){
   await audit(req,remove?'Removed review':b.hidden?'Hid review':'Restored review',review.id,session);
  });reply(req,res);
 }
+// Booking notification events are derived from committed, paid lifecycle changes.
+// No private customer contact details are copied into the notification payload.
+// Per-account receipts keep both dismissal/read status and exactly-once toast claims.
+const NOTIFICATION_RETENTION=90*86400000;
+const notificationReceipts=()=>col('notificationReceipts');
+async function notificationEvents(me){
+ const now=timeNow(),settings=await col('sequences').findOne({_id:'booking-notifications'});
+ const since=new Date(Math.max(+new Date(settings?.enabledAt||now),+now-NOTIFICATION_RETENTION));
+ const mine=me.role==='customer'?{userId:me.id}:me.role==='partner'?{artist:me.artistId}:{};
+ const rows=await booking().find({...mine,paidAt:{$exists:true},updatedAt:{$gte:since}}, {projection:{_id:0,id:1,status:1,paidAt:1,confirmedAt:1,completedAt:1,cancelledAt:1,cancelRequestedAt:1,statusChangedAt:1,refundStatus:1,refundStatusChangedAt:1}}).toArray();
+ const items=[];
+ for(const b of rows){
+  // In particular, a late capture that never became a real booking is not a new order.
+  if(!visibleBooking(b))continue;
+  const add=(kind,at,title,message)=>{
+   if(!(at instanceof Date)||!Number.isFinite(+at)||at<since||at>now)return;
+   items.push({id:digest(JSON.stringify([b.id,kind,+at])),bookingId:b.id,kind,at,title,message:message+' '+b.id+'.'});
+  };
+  add('confirmed',b.confirmedAt,me.role==='customer'?'Booking confirmed':'New order',me.role==='customer'?'Your booking is confirmed:':'A new confirmed order arrived:');
+  add('complete',b.completedAt,'Order completed','The service is complete for');
+  add('cancelled',b.cancelledAt,'Order cancelled','The booking was cancelled:');
+  if(me.role!=='customer')add('cancel_request',b.cancelRequestedAt,'Cancellation requested','The customer requested cancellation for');
+  if(b.statusChangedAt&&![b.confirmedAt,b.completedAt,b.cancelledAt].some(d=>d&&+d===+b.statusChangedAt)){
+   const label=displayBookingStatus(b);
+   add('status_'+label,b.statusChangedAt,'Order status updated','The order is now '+label.toLowerCase()+':');
+  }
+  if(me.role!=='partner'&&['Pending','Processed','Failed'].includes(b.refundStatus)){
+   const detail={Pending:'A refund is processing for',Processed:'A refund was processed for',Failed:'A refund needs attention for'}[b.refundStatus];
+   add('refund_'+b.refundStatus,b.refundStatusChangedAt,'Refund update',detail);
+  }
+ }
+ items.sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+ return items;
+}
+async function notificationState(me){
+ const [events,receipts]=await Promise.all([notificationEvents(me),notificationReceipts().find({userId:me.id,expiresAt:{$gt:timeNow()}},{projection:{_id:0,eventId:1,readAt:1,shownAt:1}}).toArray()]);
+ const state=new Map(receipts.map(r=>[r.eventId,r]));
+ const items=events.map(e=>({...e,read:!!state.get(e.id)?.readAt,shown:!!state.get(e.id)?.shownAt}));
+ return items;
+}
+function installNotifications(){
+ app.get('/api/notifications',auth('customer','partner','admin'),async(req,res)=>{
+  const items=await notificationState(req.me),unread=items.filter(e=>!e.read);
+  const activity=req.me.role==='admin'?await col('auditLogs').find({},{projection:{_id:0,action:1,target:1,createdAt:1}}).sort({createdAt:-1}).limit(5).toArray():[];
+  res.json({unreadCount:new Set(unread.map(e=>e.bookingId)).size,unread:unread.slice(0,100),items:items.slice(0,12),activity});
+ });
+ const payload=z.object({ids:z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(100)});
+ const touch=async(me,mode,ids)=>{
+  const events=await notificationEvents(me),eligible=new Map(events.map(e=>[e.id,e])),result=[];
+  for(const eventId of new Set(ids)){
+   const event=eligible.get(eventId);if(!event)continue;
+   const _id=me.id+':'+eventId,now=timeNow();
+   const insert={userId:me.id,eventId,expiresAt:new Date(+event.at+NOTIFICATION_RETENTION+86400000)};
+   if(mode==='claim'){
+    // The unique ID and conditional write give a single winning tab/device.
+    // Do not claim events already read or shown, even if another request was in flight.
+    try{
+     const r=await notificationReceipts().updateOne({_id,readAt:{$exists:false},shownAt:{$exists:false}},{$setOnInsert:insert,$set:{shownAt:now}},{upsert:true});
+     if(r.upsertedCount||r.modifiedCount)result.push(event);
+    }catch(e){if(e.code!==11000)throw e;}
+   }else{
+    try{await notificationReceipts().updateOne({_id},{$setOnInsert:insert,$set:{readAt:now}},{upsert:true});}
+    catch(e){if(e.code!==11000)throw e;await notificationReceipts().updateOne({_id},{$set:{readAt:now}});}
+    result.push(event);
+   }
+  }
+  return result;
+ };
+ app.post('/api/notifications/read',auth('customer','partner','admin'),csrf,async(req,res)=>{
+  const {ids}=get(payload,req.body);const items=await touch(req.me,'read',ids);res.json({ids:items.map(e=>e.id)});
+ });
+ app.post('/api/notifications/claim',auth('customer','partner'),csrf,async(req,res)=>{
+  const {ids}=get(payload,req.body);res.json({items:await touch(req.me,'claim',ids.slice(0,4))});
+ });
+}
+
 async function indexes(){
  // Explicitly create collections before any transaction, including on Atlas.
- const list=['users','partners','bookings','categories','sessions','reviews','auditLogs','unservedPincodes','sequences','mailOutbox'];
+ const list=['users','partners','bookings','categories','sessions','reviews','auditLogs','unservedPincodes','sequences','mailOutbox','notificationReceipts'];
  for(const name of list){
   try{await db.createCollection(name);}catch(e){if(e.code!==48)throw e;}
  }
@@ -594,6 +758,8 @@ async function indexes(){
   acct().createIndexes([{key:{id:1},...unique},{key:{email:1},...unique},{key:{phone:1},...unique}]),
   artists().createIndexes([{key:{id:1},...unique},{key:{baseLocation:'2dsphere'}}]),
   booking().createIndexes([{key:{id:1},...unique},{key:{razorpayOrderId:1},...sparse},{key:{razorpayPaymentId:1},...sparse},{key:{userId:1,createdAt:-1}},{key:{artist:1,startAt:1}},{key:{status:1,holdUntil:1}}]),
+  booking().createIndexes([{key:{updatedAt:-1}},{key:{userId:1,updatedAt:-1}},{key:{artist:1,updatedAt:-1}}]),
+  notificationReceipts().createIndexes([{key:{userId:1}},{key:{expiresAt:1},expireAfterSeconds:0}]),
   col('categories').createIndex({key:1},unique),
   col('mailOutbox').createIndex({mode:1,status:1,nextAttemptAt:1}),
   col('sessions').createIndexes([{key:{hash:1},...unique},{key:{expiresAt:1},expireAfterSeconds:0},{key:{userId:1}}]),
@@ -649,6 +815,8 @@ async function start(){
   ensure(!testBooking,500,'Use a separate production database for Razorpay live mode; test orders exist in this database.');
  }
  await indexes();
+ // On the first upgraded startup, do not flood staff with historic notifications.
+ await col('sequences').updateOne({_id:'booking-notifications'},{$setOnInsert:{enabledAt:timeNow()}},{upsert:true});
  await col('sequences').updateOne({_id:'bookings'},{$setOnInsert:{value:0}},{upsert:true});
  if(cli==='create-admin'){try{await createAdmin();}finally{await mongoose.disconnect()}return;}
  const mail=installBookingMail({db,config:gmail,transport:mailTransport,origin:APP_ORIGIN,mode});
@@ -668,6 +836,7 @@ async function start(){
  installCore(payment);
  installContact(gmail,mailTransport);
  installAdmin();
+ installNotifications();
  app.use('/api',(req,res)=>res.status(404).json({error:'This route does not exist.'}));
  app.use('/vendor/maplibre',express.static(path.join(__dirname,'node_modules','maplibre-gl','dist'),{fallthrough:false,maxAge:'1d'}));
  app.use('/vendor/leaflet',express.static(path.join(__dirname,'node_modules','leaflet','dist'),{fallthrough:false,maxAge:'1d'}));
@@ -756,7 +925,8 @@ function createRazorpayGateway(env=process.env,fetchImpl=globalThis.fetch) {
   if(!response.ok){
    const details={providerStatus:response.status,operation};
    const meta=data?.error, desc=String(meta?.description||'');
-   console.error('Razorpay rejected:', operation, response.status, meta?.code, meta?.field, meta?.reason, desc);
+   // Provider descriptions can echo request data; keep diagnostics safe for production logs.
+   console.error('Razorpay rejected:', operation, response.status, /^([A-Z_]{1,40})$/.test(String(meta?.code||''))?meta.code:'UNKNOWN');
    if(response.status===401||/authentication failed|invalid api key|api key (?:provided )?is invalid|invalid key id|invalid credentials/i.test(desc))
     throw upstreamError(502,'RAZORPAY_AUTH','Razorpay rejected the credentials. Check that the key ID and secret are from the same account and mode.',details);
    if(response.status===403||/account.{0,24}(?:not activated|disabled|suspended)|not authorised|not authorized|permission denied|access denied|kyc/i.test(desc))
@@ -917,6 +1087,7 @@ function installPayments(app,{db,auth,csrf,tx,holdAvailable,lockHold,releaseHold
    }
    if(!Object.keys(set).length)return b;
    set.updatedAt=stamp();
+   if(set.refundStatus&&set.refundStatus!==b.refundStatus)set.refundStatusChangedAt=set.updatedAt;
    await bookings.updateOne({id:b.id},{$set:set},{session});
    return {...b,...set};
   });

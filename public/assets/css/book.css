@@ -37,8 +37,6 @@
 .service-picker label {display:flex;align-items:center;justify-content:space-between;gap:12px}
 #serviceMap {min-height:240px;height:clamp(240px,35vw,350px);display:block;isolation:isolate}
 #serviceMap.map-offline {height:110px;min-height:110px}
-#serviceFallback summary {cursor:pointer;color:var(--accent);font-weight:650}
-#serviceFallback .grid {margin-block:8px}
 .service-picker label span {display:flex;gap:8px;align-items:center}
 .slot-taken:disabled {opacity:.62;filter:blur(.2px);text-decoration:line-through;cursor:not-allowed}
 .booking-portrait {width:80px;aspect-ratio:1;flex:none}
@@ -47,3 +45,14 @@
 @media(max-width:650px) {
   .booking-portrait {width:72px}
 }
+
+.booking-service {display:grid;gap:10px}
+.booking-service.is-selected {border-color:var(--accent)}
+.booking-service .service-select {cursor:pointer}
+.booking-service .service-select small,.service-quantity small,.summary-services small {font-size:.82rem;font-weight:400}
+.service-quantity {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.quantity-stepper {display:inline-flex;align-items:center;gap:4px}
+.quantity-stepper input {width:64px;min-width:0;text-align:center;padding:.45rem .2rem}
+.quantity-stepper button {padding:.5rem .65rem;min-width:36px;font-size:1rem}
+.summary-services {display:grid;gap:8px;margin-bottom:14px}
+.summary-services small {display:block;color:var(--muted)}

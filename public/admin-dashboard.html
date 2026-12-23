@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/admin-dashboard.css">
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
 <script src="assets/js/admin-dashboard.js" defer></script></head>
 <body data-page="admin-dashboard"><a href="#main" class="skip">Skip to content</a>
@@ -62,7 +63,12 @@
   <div class="card">
   <h2>Top partners</h2>{{content_6}}</div>
   <div class="card">
-  <h2>Recent admin changes</h2>{{content_7}}</div></div></template>
+  <h2>Recent admin changes</h2><div id="dashboard-admin-activity">{{content_7}}</div></div></div>
+<section class="card section dashboard-notifications" id="dashboard-order-activity" aria-labelledby="dashboard-notifications-title">
+  <div class="row between"><h2 id="dashboard-notifications-title">Recent order updates</h2><a class="btn" href="admin-orders.html">Review orders</a></div>
+  <p class="muted" data-order-notice-summary role="status">Checking order updates…</p>
+  <ul class="order-notice-list" data-order-notice-list></ul>
+</section></template>
 
 <template id="admin-dashboard-boot-intro">
 <div class="intro">

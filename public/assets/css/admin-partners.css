@@ -76,3 +76,9 @@
   .history-payment {text-align:right}
 }
 .history-link .ico {width:15px;height:15px}
+
+.partner-search {max-width:420px;margin:12px 0 18px}
+.partner-search label {margin-bottom:5px}
+.partner-search small {display:block;margin-top:5px}
+.directory-id {display:block;margin-top:4px;max-width:160px;font-size:.74rem;overflow-wrap:anywhere;color:var(--muted);user-select:all}
+@media(max-width:1020px) {.directory-id {max-width:100%}}

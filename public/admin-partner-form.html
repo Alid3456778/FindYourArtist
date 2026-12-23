@@ -12,7 +12,9 @@
 <script src="/vendor/leaflet/leaflet.js" defer></script>
 <script src="assets/photos.js" defer></script>
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
+<script src="assets/shared/location.js" defer></script>
 <script src="assets/shared/maps.js" defer></script>
 <script src="assets/js/admin-partner-form.js" defer></script></head>
 <body data-page="admin-partner-form"><a href="#main" class="skip">Skip to content</a>
@@ -22,12 +24,12 @@
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
 <template id="admin-partner-form-partnermappanel">
 <div class="place-map" id="partnerMap" aria-label="Partner base location map"></div>
-  <p class="muted" id="partnerPinLabel" aria-live="polite">Select the partner base on the map or enter latitude and longitude.</p>
+  <p class="muted" id="partnerPinLabel" aria-live="polite">{{location_message}}</p>
   <div class="row"><button class="btn" id="partnerCenter" type="button" hidden>Use map center</button></div></template>
 
 <template id="admin-partner-form-servicefields">
 <div class="service-row panel form">
-  <div class="grid g2"><label>Service name<input name="svc" type="text" value="{{s_1}}" required></label><label>Price (₹)<input name="price" type="number" value="{{s_2}}" min="0.01" step="0.01" required></label></div>
+  <div class="grid g2"><label>Service name<input name="svc" type="text" value="{{s_1}}" required></label><label>Unit price (₹)<input name="price" type="number" value="{{s_2}}" min="0.01" max="1000000" step="0.01" required></label><label>Maximum quantity per booking<input name="maxQuantity" type="number" value="{{s_3}}" min="1" max="100" step="1" required></label></div>
   <div><button type="button" class="btn " data-action="drop-service">Remove service</button></div></div></template>
 
 <script type="text/html" id="admin-partner-form-opts"><option value="{{v_1}}" {{v_selected_selected_2}}>{{v_3}}</option></script>
@@ -47,14 +49,16 @@
 <div class="intro">
   <p class="eyebrow">Admin workspace</p>
   <h1>{{content_1}}</h1>
-  <p class="muted">Set the partner’s details, working days, services and slots in one place.</p></div></template>
+  <p class="muted">Set the partner’s details, working days, services and slots in one place.</p>
+  {{partner_code}}</div></template>
+<template id="admin-partner-form-partner-code"><p class="partner-code"><strong>Partner ID:</strong> <code>{{code}}</code></p></template>
 
 <script type="text/html" id="admin-partner-form-pageview-item"><label class="chip"><input type="checkbox" name="day" value="{{d_1}}" {{content_2}}>{{d_3}}</label></script>
 
 <template id="admin-partner-form-pageview"><form class="form" data-form="partner" data-id="{{a_id_1}}">
   <section class="card form">
   <h2>1. Partner details</h2>
-  <div class="grid g2"><label>Name<input name="name" type="text" value="{{a_name_2}}" required></label><label>Email<input name="email" type="email" value="{{a_email_3}}" required></label><label>Phone<input name="phone" type="tel" value="{{a_phone_4}}" required></label>{{content_5}}{{content_6}}<label>Base area<input name="area" type="text" value="{{a_area_7}}" required></label><label>Base latitude<input name="lat" type="number" value="{{a_lat_8}}" required step="any" min="-90" max="90"></label><label>Base longitude<input name="lng" type="number" value="{{a_lng_9}}" required step="any" min="-180" max="180"></label><label>Service radius (km)<input name="radius" type="number" value="{{a_radius_10}}" min="1" required></label><label>Experience (years)<input name="years" type="number" value="{{a_years_11}}" min="0" required></label></div>{{partnerMapPanel_12}}<label>Short biography<textarea name="bio" maxlength="300">{{a_bio_13}}</textarea></label></section>{{window_FYAPhotos_markup_a_14}}<section class="card form">
+  <div class="grid g2"><label>Name<input name="name" type="text" value="{{a_name_2}}" required></label><label>Email<input name="email" type="email" value="{{a_email_3}}" required></label><label>Phone<input name="phone" type="tel" value="{{a_phone_4}}" required></label>{{content_5}}{{content_6}}<label>Base area<input name="area" type="text" value="{{a_area_7}}" required></label><label>Service radius (km)<input name="radius" type="number" value="{{a_radius_10}}" min="1" required></label><label>Experience (years)<input name="years" type="number" value="{{a_years_11}}" min="0" required></label></div>{{partnerMapPanel_12}}<label>Short biography<textarea name="bio" maxlength="300">{{a_bio_13}}</textarea></label></section>{{window_FYAPhotos_markup_a_14}}<section class="card form">
   <h2>2. Working days</h2>
   <p class="muted">Uncheck every day to pause new bookings without banning the partner. Existing bookings stay in place.</p>
   <div class="row" aria-label="Working days">{{content_15}}</div></section>
@@ -90,7 +94,7 @@
 <template id="admin-partner-form-photos-previews-2"><small>No custom photo.</small></template>
 
 <script type="text/html" id="admin-partner-form-photos-previews-3">
-<div><img src="{{x_1}}" width="96" height="72" alt="Portfolio photo {{i_2}}"><button type="button" class="btn" data-photo-remove="{{i_3}}" aria-label="Remove portfolio photo {{i_4}}">Remove</button></div></script>
+<div><span class="portfolio-admin-frame {{mark_5}}"><img src="{{x_1}}" width="96" height="72" alt="Portfolio photo {{i_2}}"></span><button type="button" class="btn" data-photo-remove="{{i_3}}" aria-label="Remove portfolio photo {{i_4}}">Remove</button></div></script>
 
 <template id="admin-partner-form-photos-previews-4"><small>No portfolio photos added.</small></template>
 

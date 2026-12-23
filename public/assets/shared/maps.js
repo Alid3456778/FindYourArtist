@@ -1,38 +1,10 @@
 'use strict';
-/* Shared map and service-location logic; used by Artists, Book and Admin Partner Form. */
-let selectedCat=q.get('category')||'All', nearby=null, pinState=null, servicePicker=null, partnerPicker=null;
-function pointOf(lat,lng){
- if(lat==null||lng==null||String(lat).trim()===''||String(lng).trim()==='')return null;
- lat=Number(lat);lng=Number(lng);
- return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;
-}
-try{const saved=JSON.parse(sessionStorage.getItem('fya-service-pin')||'null'),pt=pointOf(saved?.lat,saved?.lng);if(pt)pinState={...pt,pin:/^\d{6}$/.test(saved?.pin)?saved.pin:''};}catch{}
-const pinInput=()=>$('#pin');
-function persistServicePin(){
- if(!pinState)return;
- const pin=pinInput()?.value.trim();if(pin!=null)pinState.pin=/^\d{6}$/.test(pin)?pin:'';
- try{sessionStorage.setItem('fya-service-pin',JSON.stringify(pinState));}catch{}
-}
-function setPin(lat,lng){
- const point=pointOf(lat,lng);if(!point)return;
- pinState={...point,pin:pinState?.pin||''};persistServicePin();servicePicker?.set(point);
- const la=$('[name=serviceLat]'),lo=$('[name=serviceLng]');if(la&&lo){la.value=point.lat;lo.value=point.lng;}
- if($('#pinLabel'))$('#pinLabel').textContent=servicePicker?.isUsable()?'Service location selected.':'Service location selected from your coordinates.';
- if(page==='book'){picked=-1;loadSlots({findNext:true});}
-}
-const partnerLat=()=> $('form[data-form=partner] [name=lat]');
-const partnerLng=()=> $('form[data-form=partner] [name=lng]');
-function setPartnerPin(lat,lng){
- const p=pointOf(lat,lng);if(!p)return;
- partnerLat().value=Number(p.lat.toFixed(6));partnerLng().value=Number(p.lng.toFixed(6));partnerPicker?.set(p);
- $('#partnerPinLabel').textContent='Partner base location selected.';
-}
-function newPicker(node,point,onPick,notice,centerButton,fallback){
+/* Reusable map renderer. Page files own selected points, controls and API calls. */
+function newPicker(node,point,onPick,notice,centerButton,messages){
  let blocked=false,usable=false,rendered=false,layer=null,disposed=false;
  const off=()=>{
   usable=false;
-  notice.textContent='Map imagery is unavailable. Enter coordinates'+(fallback?' or use your location instead.':' instead.');
-  if(fallback)fallback.open=true;
+  notice.textContent=messages.unavailable();
   if(centerButton)centerButton.hidden=true;
  };
  if(!window.L||!node||mapProvider.provider==='off'){if(node)node.hidden=true;off();return null;}
@@ -67,7 +39,7 @@ function newPicker(node,point,onPick,notice,centerButton,fallback){
  });
  layer=new Grid({maxZoom:19,attribution})
   .on('loading',()=>{rendered=false;})
-  .on('tileload',()=>{if(blocked)return;rendered=true;usable=true;if(centerButton)centerButton.hidden=false;if(notice.textContent.startsWith('Map imagery'))notice.textContent='Select an exact location on the map or enter coordinates.';})
+  .on('tileload',()=>{if(blocked)return;rendered=true;usable=true;if(centerButton)centerButton.hidden=false;if(notice.textContent.startsWith('Map imagery'))notice.textContent=messages.selected();})
   .on('tileerror',()=>{if(!rendered&&!blocked)off();})
   .on('load',()=>{if(!rendered)off();})
   .on('tileunload',e=>{const t=e.tile;t.fyaAbort?.abort();if(t.fyaBlob)URL.revokeObjectURL(t.fyaBlob);})
@@ -76,7 +48,7 @@ function newPicker(node,point,onPick,notice,centerButton,fallback){
  if(centerButton)centerButton.onclick=()=>{if(usable){const c=map.getCenter();onPick(c.lat,c.lng);}};
  return {set,remove:()=>{disposed=true;map.remove();},isUsable:()=>usable};
 }
-let vectorScripts=null, mapRevision=0;
+let vectorScripts=null;
 function loadVectorMap(){
  if(window.maplibregl)return Promise.resolve();
  if(!vectorScripts)vectorScripts=new Promise((resolve,reject)=>{
@@ -89,11 +61,11 @@ function loadVectorMap(){
  });
  return vectorScripts;
 }
-function vectorPicker(node,point,onPick,notice,centerButton,fallback){
+function vectorPicker(node,point,onPick,notice,centerButton,messages){
  const maplibre=window.maplibregl;
  maplibre.setWorkerUrl('/vendor/maplibre/maplibre-gl-csp-worker.js');
  let usable=false,disposed=false,marker=null;
- const setOff=()=>{usable=false;notice.textContent='Map imagery is unavailable. Enter coordinates'+(fallback?' or use your location instead.':' instead.');if(centerButton)centerButton.hidden=true;if(fallback)fallback.open=true;};
+ const setOff=()=>{usable=false;notice.textContent=messages.unavailable();if(centerButton)centerButton.hidden=true;};
  const map=new maplibre.Map({
   container:node,style:'https://tiles.openfreemap.org/styles/liberty',center:point?[point.lng,point.lat]:[73.8567,18.5204],zoom:13,maxZoom:19,
   scrollZoom:false,attributionControl:true
@@ -106,25 +78,30 @@ function vectorPicker(node,point,onPick,notice,centerButton,fallback){
  };
  if(point)set(point);
  const timer=setTimeout(()=>{if(!disposed&&!usable)setOff();},9000);
- map.on('load',()=>{if(disposed)return;clearTimeout(timer);usable=true;if(centerButton)centerButton.hidden=false;if(notice.textContent.startsWith('Map imagery'))notice.textContent='Select an exact location on the map or enter coordinates.';});
+ map.on('load',()=>{if(disposed)return;clearTimeout(timer);usable=true;if(centerButton)centerButton.hidden=false;if(notice.textContent.startsWith('Map imagery'))notice.textContent=messages.selected();});
  map.on('error',()=>{if(!disposed&&!usable)setOff();});
  map.on('click',e=>{if(usable)onPick(e.lngLat.lat,e.lngLat.lng);});
  if(centerButton)centerButton.onclick=()=>{if(usable){const c=map.getCenter();onPick(c.lat,c.lng);}};
  return {set,remove:()=>{disposed=true;clearTimeout(timer);map.remove();},isUsable:()=>usable};
 }
-function bindMap(){
- const revision=++mapRevision;
- servicePicker?.remove();partnerPicker?.remove();servicePicker=partnerPicker=null;
- const service=$('#serviceMap'),partner=$('#partnerMap');
- if(!service&&!partner)return;
- const bind=make=>{
-  if(revision!==mapRevision)return;
-  if(service)servicePicker=make(service,pinState,setPin,$('#pinLabel'),$('#serviceCenter'),$('#serviceFallback'));
-  if(partner)partnerPicker=make(partner,pointOf(partnerLat()?.value,partnerLng()?.value),setPartnerPin,$('#partnerPinLabel'),$('#partnerCenter'));
+
+function createMapBinding(){
+ let revision=0,picker=null;
+ return {
+  set(point){picker?.set(point);},
+  bind(node,getPoint,onPick,notice,centerButton,messages){
+   const current=++revision;
+   picker?.remove();picker=null;
+   if(!node)return;
+   const bind=make=>{
+    if(current!==revision)return;
+    picker=make(node,getPoint(),onPick,notice,centerButton,messages);
+   };
+   if(mapProvider.provider!=='openfreemap'){bind(newPicker);return;}
+   loadVectorMap().then(()=>bind((...args)=>{
+    try{return vectorPicker(...args);}
+    catch{return newPicker(...args);}
+   })).catch(()=>bind(newPicker));
+  }
  };
- if(mapProvider.provider!=='openfreemap'){bind(newPicker);return;}
- loadVectorMap().then(()=>bind((...args)=>{
-  try{return vectorPicker(...args);}
-  catch{return newPicker(...args);}
- })).catch(()=>bind(newPicker));
 }

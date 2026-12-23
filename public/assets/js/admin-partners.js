@@ -1,5 +1,12 @@
 'use strict';
 /* admin-partners.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'admin-partners',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead();
+}
+
 const historyItems=(items,isPartner)=>items.map(o=>{
  const url='admin-orders.html?id='+encodeURIComponent(o.id);
  return renderTemplate("admin-partners-historyitems", {
@@ -17,10 +24,11 @@ const historyItems=(items,isPartner)=>items.map(o=>{
 }).join('');
 function directory(heads,rows,isPartner){
  const itemName=isPartner?'orders':'bookings', title=isPartner?'Order history':'Booking history';
- const body=rows.map(({name,cells,items,actions},i)=>{
+ const body=rows.map(({name,partnerCode,cells,items,actions},i)=>{
   const id='history-'+i, label=items.length+(items.length===1?(isPartner?' order':' booking'):' '+itemName);
   return renderTemplate("admin-partners-body", {
   name_1: esc(name),
+  partner_code: esc(partnerCode||''),
   content_2: cells.map(([heading,content])=>renderTemplate("admin-partners-body-item", {
   heading_1: heading,
   content_2: content
@@ -57,9 +65,10 @@ function directory(heads,rows,isPartner){
  })
  });
 }
-const pageView=()=>renderTemplate("admin-partners-pageview-intro")+renderTemplate("admin-partners-pageview", {
-  content_1: directory(['Artist','Category','Base area','Status','Total earnings','Orders','Action'],artists.map(a=>({
- name:a.name,
+let partnerSearch='';
+const partnerDirectory=()=>directory(['Artist','Category','Base area','Status','Total earnings','Orders','Action'],
+artists.filter(a=>[a.name,a.partnerCode].some(v=>String(v||'').toLowerCase().includes(partnerSearch.toLowerCase().trim()))).map(a=>({
+ name:a.name,partnerCode:a.partnerCode,
  cells:[['Category',esc(a.category)],['Base area',esc(a.area)],['Status',status(availabilityStatus(a))],['Total earnings',renderTemplate("admin-partners-pageview-item", {
   partnerIncome_a_id_1: money(partnerIncome(a.id))
  })]],
@@ -73,7 +82,9 @@ const pageView=()=>renderTemplate("admin-partners-pageview-intro")+renderTemplat
   a_name_6: esc(a.name),
   content_7: a.featured?'Featured on home':'Feature on home'
  })
-})),true),
+})),true);
+const pageView=()=>renderTemplate("admin-partners-pageview-intro")+renderTemplate("admin-partners-pageview", {
+  content_1: partnerDirectory(),
   content_2: table(['Partner','Day off','Status'],artists.flatMap(a=>[...leaveSetFor(a.id)].sort().map(day=>[esc(a.name),esc(day),status('Approved')])))
  });
 async function perform(e){
@@ -82,7 +93,7 @@ async function perform(e){
   const panel=document.getElementById(toggle.getAttribute('aria-controls'));
   const open=toggle.getAttribute('aria-expanded')!=='true';
   toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',toggle.getAttribute('aria-label').replace(/^(View|Hide)/,open?'Hide':'View'));
-  toggle.querySelector('[data-toggle-copy]').textContent=(open?'Hide ':'View ')+(page==='admin-partners'?'orders':'bookings');
+  toggle.querySelector('[data-toggle-copy]').textContent=(open?'Hide ':'View ')+'orders';
   panel.closest('tr').hidden=!open;return;
  }
  const b=e.target.closest('[data-action]');
@@ -106,14 +117,17 @@ async function perform(e){
   if(confirm((a.banned?'Unban ':'Ban ')+a.name+'?')){await api('/admin/partners/'+encodeURIComponent(val)+'/ban','POST',{banned:!a.banned});await reloadState('Partner status changed.');}return;
  }
 }
-async function submit(f){
- const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
-}
 
 function render(){
  main.innerHTML=pageView();
- 
+ $('#partnerSearch').value=partnerSearch;
 }
+main.addEventListener('input',e=>{
+ if(e.target.id==='partnerSearch'){
+  partnerSearch=e.target.value;
+  $('#partnerDirectory').innerHTML=partnerDirectory();
+ }
+});
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
 }
@@ -124,25 +138,15 @@ main.addEventListener('click',e=>{
  perform(e).catch(err=>toast(err.message));
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
-main.addEventListener('submit',async e=>{
- const f=e.target;if(!f.dataset.form)return;e.preventDefault();
- const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
- try{await submit(f);}catch(err){toast(err.message);}finally{if(b)b.disabled=false;}
-});
 
 async function boot(){
-
  try{
-  
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("admin-partners-boot-intro");return;}
+  if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
+  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-partners-boot-intro");return;}
   renderShell();render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("admin-partners-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("admin-partners-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-partners-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/partner-order.css">
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
 <script src="assets/js/partner-order.js" defer></script></head>
 <body data-page="partner-order"><a href="#main" class="skip">Skip to content</a>
@@ -16,9 +17,19 @@
 <div id="layout">
 <main id="main" tabindex="-1">
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
-<template id="partner-order-form"><form class="form panel" data-form="complete-order" data-id="{{o_id_1}}">
- <label class="row"><span><input type="checkbox" name="balanceReceived" value="yes" required> I confirm I completed the appointment and received the remaining balance.</span></label>
- <div><button class="btn primary">Mark completed</button></div></form></template>
+<template id="partner-order-service-line"><div class="moneyline"><span><strong>{{service_name}}</strong><small>{{quantity}} × {{unit_price}}</small></span><strong>{{line_total}}</strong></div></template>
+<template id="partner-order-surcharge-line"><div class="moneyline"><span>Slot surcharge</span><strong>{{surcharge}}</strong></div></template>
+<template id="partner-order-form"><div><button class="btn primary" type="button" data-action="complete:{{o_id_1}}" aria-haspopup="dialog">Complete order</button></div></template>
+
+<template id="partner-order-complete-dialog"><dialog class="order-confirm-dialog" id="completeOrderDialog" aria-labelledby="completeOrderTitle">
+  <form class="form" data-form="complete-order">
+    <h2 id="completeOrderTitle">Complete this order?</h2>
+    <p>Confirm that the appointment is finished and that you received the remaining balance directly from the customer. Choose Keep confirmed to close this dialog without changing the order.</p>
+    <label class="completion-check"><input type="checkbox" name="balanceReceived" value="yes" required><span>I completed the appointment and received the remaining balance.</span></label>
+    <p class="notice completion-error" role="alert" hidden></p>
+    <div class="row between"><button class="btn" type="button" data-action="dismiss-complete">Keep confirmed</button><button class="btn primary" type="submit">Confirm completion</button></div>
+  </form>
+</dialog></template>
 
 <template id="partner-order-pageview-intro">
 <div class="intro">
@@ -29,13 +40,14 @@
 
 <template id="partner-order-pageview-item-2"><p class="notice">The customer has requested cancellation. An admin is reviewing the request.</p></template>
 
-<template id="partner-order-pageview-item-3"><p class="muted">Mark the appointment complete after the appointment day has ended and the balance is paid.</p></template>
+<template id="partner-order-pageview-item-3"><p class="muted">You can complete this order once the appointment has started, the work is finished, and the remaining balance is paid.</p></template>
 
 <template id="partner-order-pageview">
 <div class="card stack">
   <div class="row between">
   <h2>{{o_service_1}}</h2>{{status_o_status_2}}</div>
  <p>{{o_date_o_time_3}}</p>{{content_4}}
+  <div class="service-breakdown">{{item_details}}{{surcharge_details}}</div>
  <p>Balance to collect: <strong>{{balanceRemaining_o_5}}</strong></p>
  {{content_6}}
  {{content_7}}{{form_8}}

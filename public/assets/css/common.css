@@ -213,3 +213,41 @@ body:has(.photo-preview[open]) {overflow:hidden}
 @media(min-width:651px) and (max-width:900px) {
   .top .nav {flex-wrap:wrap;justify-content:center;gap:.2rem .65rem;font-size:.9rem}
 }
+
+/* The watermark is embedded on new portfolio uploads. Legacy remote photos Keep
+   their original files and get the same logo as a presentation overlay. */
+.portfolio-photo-frame,.portfolio-modal-frame,.portfolio-watermark-fallback {position:relative}
+.portfolio-photo-frame {border-radius:20px;overflow:hidden;background:#faeaf1}
+.portfolio-watermark-fallback::after {
+  content:"";pointer-events:none;position:absolute;z-index:1;left:3.5%;bottom:3.5%;
+  width:36%;aspect-ratio:2.5/1;max-width:220px;
+  background:rgba(255,248,251,.86) url("../images/portfolio-watermark.webp") center / 90% 78% no-repeat;
+  border-radius:5px;
+}
+.portfolio-modal-frame {width:max-content;max-width:100%}
+.portfolio-modal-frame.portfolio-watermark-fallback::after {max-width:none}
+.portfolio-watermarked>img {object-fit:contain}
+.portfolio-photo-frame>img {display:block}
+.portfolio-admin-frame {display:block;width:96px;height:72px}
+.portfolio-admin-frame>img {width:100%;height:100%}
+.portfolio-admin-frame.portfolio-watermark-fallback::after {width:48%;border-radius:2px}
+/* Shared toast stack and unread badges — desktop and mobile. */
+.toast {z-index:110;position:fixed;top:max(16px,env(safe-area-inset-top,0px));right:18px;bottom:auto!important;width:min(360px,calc(100% - 36px));max-width:none;display:grid;gap:9px;padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);box-shadow:none;pointer-events:none}
+.toast[hidden] {display:none!important}
+.toast-item {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:13px;background:#fffafb;border:1px solid #ebcfdb;border-left:4px solid var(--wine);border-radius:14px;box-shadow:0 8px 28px #42253323;pointer-events:auto;animation:fya-toast-in .2s ease-out}
+.toast-glyph {display:grid;place-items:center;width:32px;height:32px;background:#f8e4ee;color:var(--wine);border-radius:50%}
+.toast-glyph .ico {width:18px;height:18px}
+.toast-copy {min-width:0;overflow-wrap:anywhere;font-size:.9rem;line-height:1.4}
+.toast-copy strong {display:block;margin-bottom:3px;color:var(--ink);font-size:.96rem}
+.toast-copy p {margin:3px 0}
+.toast-copy a {display:inline-block;margin-top:5px;font-weight:650;text-decoration:underline;text-underline-offset:3px;color:var(--wine)}
+.toast-dismiss {background:transparent;border:0;color:var(--ink);padding:5px;display:grid;place-items:center;width:30px;height:30px;border-radius:7px}
+.toast-dismiss:hover,.toast-dismiss:focus-visible {background:#f4dce7}
+.toast-dismiss .ico {width:16px;height:16px}
+@keyframes fya-toast-in {from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.toast-item{animation:none}}
+.notification-count {display:inline-grid;place-items:center;box-sizing:border-box;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#b41443;color:white;font:700 11px/1 system-ui,sans-serif;vertical-align:middle;margin-inline-start:5px;white-space:nowrap;flex:none;text-decoration:none}
+.mobile a:has(>.notification-count) {position:relative}
+.mobile a>.notification-count {position:absolute;top:-5px;left:50%;margin:0;transform:translateX(5px);box-shadow:0 0 0 2px #fff9fc}
+@media(max-width:650px){.toast {top:max(12px,env(safe-area-inset-top,0px));right:12px;width:min(360px,calc(100% - 24px))}}
+@media print {.toast,.notification-count{display:none!important}}

@@ -11,7 +11,9 @@
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <script src="/vendor/leaflet/leaflet.js" defer></script>
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
+<script src="assets/shared/location.js" defer></script>
 <script src="assets/shared/maps.js" defer></script>
 <script src="assets/js/book.js" defer></script></head>
 <body data-page="book"><a href="#main" class="skip">Skip to content</a>
@@ -22,8 +24,7 @@
 <template id="book-pinpanel">
 <div class="place-map" id="serviceMap" aria-label="Service address map"></div>
   <p class="muted" id="pinLabel" aria-live="polite">{{content_1}}</p>
-  <div class="row"><button type="button" class="btn " data-action="geolocate">Use my location</button><button class="btn" id="serviceCenter" type="button" hidden>Use map center</button></div><details id="serviceFallback"><summary>Enter coordinates instead</summary>
-  <div class="grid g2"><label>Service latitude<input name="serviceLat" type="number" value="{{pinState_lat_2}}" step="any" min="-90" max="90"></label><label>Service longitude<input name="serviceLng" type="number" value="{{pinState_lng_3}}" step="any" min="-180" max="180"></label></div><button type="button" class="btn " data-action="service-coordinate">Use these coordinates</button></details></template>
+  <div class="row"><button type="button" class="btn " data-action="geolocate">Use my location</button><button class="btn" id="serviceCenter" type="button" hidden>Use map center</button></div></template>
 
 <template id="book-pageview-intro">
 <div class="intro">
@@ -37,9 +38,9 @@
 <div class="intro">
   <p class="eyebrow">Booking</p>
   <h1>Book your <em>appointment</em></h1>
-  <p class="muted">Choose one service, an address, and your appointment time.</p></div></template>
+  <p class="muted">Choose one or more services from this artist, an address, and your appointment time.</p></div></template>
 
-<script type="text/html" id="book-pageview-item"><label class="panel"><span><input type="radio" name="bookingService" value="{{item_1}}" {{i_n_checked_2}}> {{item_3}}</span> <strong>{{item_4}}</strong></label></script>
+<script type="text/html" id="book-pageview-item"><div class="panel booking-service"><label class="service-select"><span><input type="checkbox" name="bookingService" value="{{item_1}}" {{i_n_checked_2}}> {{item_3}}</span><strong>{{item_4}} <small>each</small></strong></label><div class="service-quantity"><span>Quantity <small>(max {{max_5}})</small></span><div class="quantity-stepper"><button type="button" class="btn" data-action="quantity-down" aria-label="Decrease {{item_6}} quantity">−</button><input type="number" name="bookingQuantity" value="1" min="1" max="{{max_5}}" step="1" inputmode="numeric" aria-label="{{item_6}} quantity"><button type="button" class="btn" data-action="quantity-up" aria-label="Increase {{item_6}} quantity">+</button></div></div></div></script>
 
 <template id="book-pageview">
 <div class="grid g2">
@@ -49,7 +50,7 @@
   <section class="card form">
   <h2>Service address</h2><label>House and street<input name="street" type="text" value="{{profile_address_5}}" id="street" required></label><label>PIN code<input name="pin" type="text" value="{{pinState_pin_6}}" id="pin" inputmode="numeric" maxlength="6" required></label><label>Contact phone<input name="bookingPhone" type="tel" value="{{profile_phone_7}}" id="bookingPhone" required autocomplete="tel"></label>{{pinPanel_8}}</section>
   <section class="card form">
-  <fieldset class="form service-picker"><legend>Choose one service</legend>{{content_9}}</fieldset>{{content_10}}<div>
+  <fieldset class="form service-picker"><legend>Choose your services</legend>{{content_9}}</fieldset>{{content_10}}<div>
   <h3>Select an appointment slot</h3>
   <p class="muted" id="slotNote" role="status" hidden></p>
   <div class="row" id="slotChoices"></div>
@@ -64,8 +65,10 @@
 
 <template id="book-updatebook-3"><p class="muted" role="status">{{empty_1}}</p>{{content_2}}</template>
 
+<template id="book-summary-service"><div class="moneyline"><span>{{name_1}} <small>{{qty_2}} × {{unit_3}}</small></span><strong>{{line_4}}</strong></div></template>
+<template id="book-summary-surcharge"><div class="moneyline"><span>Slot surcharge</span><strong>{{amount_1}}</strong></div></template>
 <script type="text/html" id="book-updatebook-4"><h2>Booking summary</h2>
-  <p><strong>{{content_1}}</strong></p>
+  <div class="summary-services">{{content_1}}</div>
   <p class="panel">{{content_2}}</p>
   <div class="moneyline"><span>Estimated total</span><strong>{{total_3}}</strong></div>
   <div class="moneyline"><span>Advance (20%)</span><strong>{{advance_4}}</strong></div>

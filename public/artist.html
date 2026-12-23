@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/artist.css">
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
 <script src="assets/js/artist.js" defer></script></head>
 <body data-page="artist"><a href="#main" class="skip">Skip to content</a>
@@ -36,14 +37,21 @@
 <template id="artist-pageview-item-3"><p class="muted">No reviews yet.</p></template>
 
 <template id="artist-pageview">
-<div class="grid g2">
-  <div>{{content_1}}{{artistPortfolio_a_2}}</div>
+<section class="card artist-profile-card" aria-label="Artist profile">
+  <div class="artist-profile-heading">
+    {{content_1}}
+    <h1>{{a_name_5}}</h1>
+  </div>
+  <div class="artist-profile-details">
+    <p class="eyebrow">{{a_category_3}} artist · {{a_area_4}}</p>
+    <p class="rating">★ {{a_rating_New_6}} ({{a_reviews_7}} reviews)</p>
+    <p class="muted">{{a_years_8}} years of experience. At-home appointments for special occasions.</p>
+    {{content_9}}
+  </div>
+</section>
+<div class="grid g2 artist-profile-content">
+  <div>{{artistPortfolio_a_2}}</div>
   <div class="stack">
-  <div class="card">
-  <p class="eyebrow">{{a_category_3}} artist · {{a_area_4}}</p>
-  <h1>{{a_name_5}}</h1>
-  <p class="rating">★ {{a_rating_New_6}} ({{a_reviews_7}} reviews)</p>
-  <p class="muted">{{a_years_8}} years of experience. At-home appointments for special occasions.</p>{{content_9}}</div>
   <div class="card">
   <h2>Services</h2>{{content_10}}</div>
   <div class="card">

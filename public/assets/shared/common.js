@@ -1,5 +1,5 @@
 'use strict';
-/* Shared state, API, UI primitives, header, tables and photo preview. */
+/* Shared request transport (CSRF), state binding, header, UI utilities and photo preview. No page-specific API calls. */
 const page=document.body.dataset.page, main=document.querySelector('#main'), q=new URLSearchParams(location.search);
 const $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>[...e.querySelectorAll(s)];
 const esc=(s='')=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,8 +15,8 @@ async function api(url,method='GET',body){
  if(!res.ok)throw Object.assign(Error(out.error||'Request failed. Please try again.'),{status:res.status,code:out.code,reference:out.reference});
  return out;
 }
-async function refresh(){
- ({mapProvider={},csrf='',me=null,orders=[],artists=[],categories=[],users=[],reviews=[],weeklySlots={},leaveDates={},log=[]}=await api('/state?'+new URLSearchParams({page,...(q.has('id')?{id:q.get('id')}:{})})));
+function applyState(data){
+ ({mapProvider={},csrf='',me=null,orders=[],artists=[],categories=[],users=[],reviews=[],weeklySlots={},leaveDates={},log=[]}=data);
  profile=me||{}; orders=orders.map(o=>({...o,id:bookingId(o.id)}));
 }
 const supportBlock=()=>{const t=$('#booking-support');if(!t)return '';const nodes=t.content.cloneNode(true);$$('.support-line',nodes).filter(x=>!x.querySelector('a[href^="tel:"]')).forEach(x=>x.remove());return $('.support-line',nodes)?nodes.firstElementChild.outerHTML:'';};
@@ -58,9 +58,10 @@ const artistPortrait=(a,cls,eager=false,zoom=false)=>{
  return `<div class="artist-portrait ${cls}" data-portrait-initials="${esc(initials(a))}">${content}</div>`;
 };
 const profileImage=(a,alt,cls='',eager=false)=>safeURL(a.profilePhoto)?localPhoto(a.profilePhoto,alt,cls,eager):`<div class="artist-placeholder ${esc(cls)}" aria-label="${esc(alt)} not provided"><span aria-hidden="true">${esc((a.name||'Artist').split(/\s+/).slice(0,2).map(x=>x[0]).join(''))}</span></div>`;
+const portfolioPhotoClass=(a,url)=>Array.isArray(a.portfolioWatermarked)&&a.portfolioWatermarked.includes(url)?'portfolio-watermarked':'portfolio-watermark-fallback';
 const portfolioImages=a=>{
  const photos=(a.portfolioPhotos||[]).filter(safeURL);
- return photos.length?photos.map((uri,i)=>localPhoto(uri,'Portfolio photo '+(i+1),'profile-art')).join(''):'<p class="muted">No portfolio photos yet.</p>';
+ return photos.length?photos.map((uri,i)=>`<div class="portfolio-photo-frame ${portfolioPhotoClass(a,uri)}">${localPhoto(uri,'Portfolio photo '+(i+1),'profile-art')}</div>`).join(''):'<p class="muted">No portfolio photos yet.</p>';
 };
 const intro=(title,detail='',kicker='')=>`<div class="intro">${kicker?`<p class="eyebrow">${kicker}</p>`:''}<h1>${title}</h1>${detail?`<p class="muted">${detail}</p>`:''}</div>`;
 const table=(heads,rows)=>`<div class="scroll"><table><thead><tr>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">No records to show.</td></tr>`}</tbody></table></div>`;
@@ -100,24 +101,41 @@ if(isInternal&&!$('#layout .side')){$('#layout').className='console';const sideb
  const narrow=['login','register','booking','account','404'].includes(page);main.className=(narrow?'narrow':'wrap')+' '+(page==='index'?'':'pad');
 }
  renderFooter();
+ startNotifications();
 }
 const adminStatuses=bookingStatuses;
 const adminOrderStatus=s=>s;
 const chevron='<svg class="ico disclosure-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const categoryArtwork={makeup:[784,449],mehndi:[786,420],nails:[784,420],hair:[786,449]};
 const categoryKey=name=>({makeup:'makeup',mehndi:'mehndi',nail:'nails',nails:'nails',hair:'hair'})[String(name).trim().toLowerCase()];
-const views={};
 const loginNext=()=>{const v=q.get('next')||'';return /^(?:book|booking|bookings|account)\.html(?:\?[^#]*)?$/.test(v)?v:'account.html';};
 const authLink=pageName=>pageName+'.html'+(q.has('next')?'?next='+encodeURIComponent(loginNext()):'');
 const postAuthRoute=()=>me?.role==='customer'?loginNext():profileRoute()+'.html';
-views['404']=()=>`<div class="card center"><p class="eyebrow">404</p><h1>That page moved</h1><p>Let’s get you back to the artists.</p>${btn('Back to home','index.html')}</div>`;
+const missingPageView=()=>`<div class="card center"><p class="eyebrow">404</p><h1>That page moved</h1><p>Let’s get you back to the artists.</p>${btn('Back to home','index.html')}</div>`;
 const currentOrder=()=>q.has('id')?orders.find(o=>o.id===bookingId(q.get('id'))):orders[0];
 const orderHeads=['Booking','Customer','Service','When','Total','Status'];
 const adminOrderHeads=['Booking','Customer','Service','When','Total','Advance paid','Balance remaining','Status','Action'];
 const leaveSetFor=id=>new Set(leaveDates[id]||[]);
 const isOff=(id,day)=>leaveSetFor(id).has(day);
-let toastTimer;
-function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},3700)}
+function toast(msg,options={}){
+ const root=$('#toast');if(!root)return;
+ root.hidden=false;root.setAttribute('aria-live','polite');root.setAttribute('aria-atomic','false');
+ const card=document.createElement('div');card.className='toast-item'+(options.title?' toast-booking':'');
+ const dot=document.createElement('span');dot.className='toast-glyph';dot.setAttribute('aria-hidden','true');dot.innerHTML=icon(options.title?'calendar':'sparkle');
+ const copy=document.createElement('div');copy.className='toast-copy';
+ if(options.title){const title=document.createElement('strong');title.textContent=options.title;copy.append(title);}
+ const text=document.createElement('p');text.textContent=String(msg);copy.append(text);
+ if(options.href){const link=document.createElement('a');link.href=options.href;link.textContent=options.linkLabel||'View details';copy.append(link);}
+ const close=document.createElement('button');close.type='button';close.className='toast-dismiss';close.setAttribute('aria-label','Dismiss notification');close.innerHTML=icon('close');
+ let timer;
+ const remove=()=>{clearTimeout(timer);card.remove();if(!root.children.length)root.hidden=true;};
+ const startTimer=()=>{clearTimeout(timer);timer=setTimeout(remove,options.title?8500:5000);};
+ close.addEventListener('click',remove);card.addEventListener('pointerenter',()=>clearTimeout(timer));card.addEventListener('pointerleave',startTimer);card.addEventListener('focusin',()=>clearTimeout(timer));card.addEventListener('focusout',e=>{if(!card.contains(e.relatedTarget))startTimer();});
+ card.append(dot,copy,close);
+ while(root.children.length>=4){const oldest=root.firstElementChild;oldest.querySelector('.toast-dismiss')?.click();if(oldest.isConnected)oldest.remove();}
+ root.append(card);root.hidden=false;startTimer();
+}
+
 function showPhoto(trigger){
  const source=trigger.querySelector('img');
  if(!source||document.querySelector('.photo-preview[open]'))return;
@@ -132,7 +150,11 @@ function showPhoto(trigger){
  const fallback=document.createElement('p');
  fallback.className='photo-unavailable';fallback.hidden=true;fallback.textContent='This photo couldn’t load.';
  picture.addEventListener('error',()=>{picture.hidden=true;fallback.hidden=false;},{once:true});
- dialog.append(close,picture,fallback);
+ if(trigger.classList.contains('portfolio-watermark-fallback')){
+  const frame=document.createElement('div');frame.className='portfolio-modal-frame portfolio-watermark-fallback';
+  frame.append(picture);dialog.append(close,frame,fallback);
+  picture.addEventListener('error',()=>{frame.hidden=true;},{once:true});
+ }else dialog.append(close,picture,fallback);
  close.addEventListener('click',()=>dialog.close());
  // Clicking the backdrop or the surrounding empty space closes, not clicking the photo.
  let outside=false;
@@ -167,3 +189,12 @@ function renderTemplate(id, values={}) {
  });
 }
 
+
+// Order snapshots carry quantities and unit prices. Old bookings use quantity one.
+function serviceBreakdown(o, templateId){
+ const items=Array.isArray(o.items)?o.items:[];
+ return items.map(i=>renderTemplate(templateId,{
+  service_name:esc(i.name),quantity:i.quantity??1,
+  unit_price:money(i.unitPrice??i.price),line_total:money(i.lineTotal??Number(i.price)*(i.quantity??1))
+ })).join('');
+}

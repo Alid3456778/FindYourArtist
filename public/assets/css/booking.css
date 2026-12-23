@@ -34,3 +34,7 @@
 @media(max-width:650px) {
   .booking-portrait {width:72px}
 }
+
+.service-breakdown {display:grid;gap:8px;text-align:left;margin:10px 0}
+.service-breakdown:empty {display:none}
+.service-breakdown small {display:block;color:var(--muted)}

@@ -1,5 +1,13 @@
 'use strict';
 /* artists.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'artists',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead();
+}
+
+let selectedCat=q.get('category')||'All',nearby=null;
 const artistCard=(a)=>renderTemplate("artists-artistcard", {
   artistPortrait_a_listing_portrait_1: artistPortrait(a,'listing-portrait'),
   a_name_2: esc(a.name),
@@ -48,7 +56,7 @@ async function findNearby(button){
   $('#artistList').innerHTML=skeletonCards(4);
   const result=await api('/nearby?'+new URLSearchParams({lat:point.lat,lng:point.lng}));
   nearby=result.artists||[];
-  if(nearby.length){pinState={...point,pin:''};persistServicePin();}
+  if(nearby.length)saveServicePin({...point,pin:''});
   status.textContent=nearby.length?'Showing artists who cover your location, closest first.':'No artists cover this location yet. You can still browse all Pune artists.';
   updateArtists();
  }catch(e){
@@ -66,9 +74,6 @@ async function perform(e){
  if(act==='nearby'){await findNearby(b);return;}
  if(act==='browse-all'){nearby=null;$('#nearbyStatus').textContent='Browsing all Pune artists.';updateArtists();$('[data-action=nearby]').focus();return;}
 }
-async function submit(f){
- const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
-}
 main.addEventListener('input',e=>{if(e.target.id==='searchArtists')updateArtists();});
 
 function render(){
@@ -85,39 +90,27 @@ main.addEventListener('click',e=>{
  perform(e).catch(err=>toast(err.message));
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
-main.addEventListener('submit',async e=>{
- const f=e.target;if(!f.dataset.form)return;e.preventDefault();
- const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
- try{await submit(f);}catch(err){toast(err.message);}finally{if(b)b.disabled=false;}
-});
 function initialLoading(){
- if(!['index','artists','artist','book'].includes(page))return;
  $('#header').className='top';
  $('#header').innerHTML=renderTemplate("artists-initialloading", {
   logo_1: logo
  });
- main.className='wrap '+(page==='index'?'':'pad');
+ main.className='wrap pad';
  main.setAttribute('aria-busy','true');
  main.innerHTML=renderTemplate("artists-initialloading-intro", {
-  content_1: page==='artists'?renderTemplate("artists-initialloading-title"):page==='artist'?renderTemplate("artists-initialloading-title-2"):renderTemplate("artists-initialloading-title-3")
+  content_1: renderTemplate("artists-initialloading-title")
  })+renderTemplate("artists-initialloading-2", {
-  content_1: brushLoader('Loading '+(page==='artists'?'artists':page==='artist'?'artist profile':'booking details')+'…'),
-  skeletonCards_page_artists_2: skeletonCards(page==='artists'?4:2)
+  content_1: brushLoader('Loading artists…'),
+  skeletonCards_page_artists_2: skeletonCards(4)
  });
 }
 async function boot(){
-
  try{
   initialLoading();
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("artists-boot-intro");return;}
   renderShell();render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("artists-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("artists-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("artists-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

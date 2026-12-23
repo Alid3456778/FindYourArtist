@@ -26,3 +26,11 @@
 }
 .stack, .form {grid-template-columns:minmax(0,1fr)}
 .scroll, .stack>*, .form>* {min-width:0}
+
+
+.order-confirm-dialog {width:min(92vw,440px);max-height:90vh;overflow:auto;padding:24px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);color:var(--ink);box-shadow:var(--shadow)}
+.order-confirm-dialog::backdrop {background:rgba(46,17,28,.55)}
+.order-confirm-dialog .completion-check {display:flex;align-items:flex-start;gap:10px;font-weight:500}
+.order-confirm-dialog .completion-check input {width:auto;min-width:18px;height:18px;margin-top:3px}
+.order-confirm-dialog p {margin:0}
+@media(max-width:400px) {.order-confirm-dialog {padding:18px}.order-confirm-dialog .row {gap:8px}.order-confirm-dialog .btn {padding-inline:12px}}

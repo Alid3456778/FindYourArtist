@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/admin-orders.css">
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
 <script src="assets/js/admin-orders.js" defer></script></head>
 <body data-page="admin-orders"><a href="#main" class="skip">Skip to content</a>
@@ -16,6 +17,8 @@
 <div id="layout">
 <main id="main" tabindex="-1">
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="admin-orders-service-line"><div class="moneyline"><span><strong>{{service_name}}</strong><small>{{quantity}} × {{unit_price}}</small></span><strong>{{line_total}}</strong></div></template>
+<template id="admin-orders-surcharge-line"><div class="moneyline"><span>Slot surcharge</span><strong>{{surcharge}}</strong></div></template>
 <template id="admin-orders-bookingrows"><a href="partner-order.html?id={{encodeURIComponent_o_id_1}}">{{o_id_2}}</a></template>
 
 <template id="admin-orders-bookingrows-item"><br><small class="muted">{{o_customer_address_1}}</small></template>
@@ -60,6 +63,17 @@
 
 <template id="admin-orders-showorder-item-4"><p class="notice">Refund status: {{content_1}}</p></template>
 
+<template id="admin-orders-status-form"><hr class="divider">
+  <div class="panel stack">
+    <h3>Change order status</h3>
+    <p class="muted">Change the appointment status only. This does not issue a refund or record any payment. Cancelling releases the appointment slot.</p>
+    <form class="form" data-form="order-status" data-id="{{o_id_1}}">
+      {{statusControl_2}}
+      <label>Reason for status change<textarea name="statusReason" required minlength="3" maxlength="280"></textarea></label>
+      <div><button class="btn primary" type="submit">Update status</button></div>
+    </form>
+  </div></template>
+
 <template id="admin-orders-showorder"><h2>{{o_id_1}} · {{o_service_2}}</h2>
   <p>{{status_adminOrderStatus_o_status_3}}</p>{{content_4}}{{content_5}}<div class="grid g2">
   <div class="panel">
@@ -70,10 +84,11 @@
   <p><strong>{{partner_name_10}}</strong><br>Phone: {{content_11}}<br>Email: {{content_12}}<br>{{partner_category_partner_area_13}}</p></div>
   <div class="panel">
   <h3>Appointment</h3>
-  <p>{{o_service_14}}<br>Date: {{o_dateKey_o_date_15}}<br>Slot: {{o_time_16}}</p></div>
+  <p>{{o_service_14}}<br>Date: {{o_dateKey_o_date_15}}<br>Slot: {{o_time_16}}</p>
+  <div class="service-breakdown">{{item_details}}{{surcharge_details}}</div></div>
   <div class="panel">
   <h3>Payment</h3>
-  <p>Status: {{o_paymentStatus_Pending_17}}<br>Total: {{o_total_18}}<br>Advance paid: {{advancePaid_o_19}}<br>Balance remaining: {{balanceRemaining_o_20}}{{content_21}}</p></div></div>{{content_22}}{{refundReview_o_23}}</template>
+  <p>Status: {{o_paymentStatus_Pending_17}}<br>Total: {{o_total_18}}<br>Advance paid: {{advancePaid_o_19}}<br>Balance remaining: {{balanceRemaining_o_20}}{{content_21}}</p></div></div>{{content_22}}{{statusForm_24}}{{refundReview_o_23}}</template>
 
 <template id="admin-orders-boot-intro">
 <div class="intro">

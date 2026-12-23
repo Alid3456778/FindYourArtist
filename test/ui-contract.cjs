@@ -5,7 +5,8 @@ const maplibre=path.join(path.dirname(require.resolve('maplibre-gl')));
 const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
 const now=fmt.format(new Date()),nextDate=fmt.format(new Date(Date.now()+2*86400000));
 const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXukAAAAASUVORK5CYII=','base64');
-const artist={id:'artist-1',name:'Test Artist',category:'Makeup',area:'Pune',services:[['Makeup',1000],['Hair',600]],days:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],slotCount:1,lat:18.52,lng:73.86,radius:10,years:5,rating:5,reviews:1,featured:true,profilePhoto:'https://fya.test/gallery/portrait.png',portfolioPhotos:Array.from({length:6},(_,i)=>'https://fya.test/gallery/'+i+'.png')};
+const artist={id:'artist-1',name:'Test Artist',category:'Makeup',area:'Pune',services:[['Makeup',1000,3],['Hair',600,1]],days:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],slotCount:1,lat:18.52,lng:73.86,radius:10,years:5,rating:5,reviews:1,featured:true,profilePhoto:'https://fya.test/gallery/portrait.png',portfolioPhotos:Array.from({length:6},(_,i)=>'https://fya.test/gallery/'+i+'.png')};
+const partnerCode='FYA-P-0123456789ABCDEF01234567';
 const customer={id:'user-1',role:'customer',name:'Test Customer',phone:'+919999999990',email:'customer@example.test',address:'1 Test Lane'};
 const admin={id:'admin-1',role:'admin',name:'Test Admin',email:'admin@example.test'};
 const partner={id:'partner-1',role:'partner',artistId:artist.id,name:'Test Partner',email:'partner@example.test'};
@@ -34,7 +35,7 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
     const verb=r.request().method();let out={ok:true};
     if(verb!=='GET'){assert.equal(r.request().headers()['x-csrf-token'],'fixture-token');written.push({path:u.pathname,body:r.request().postDataJSON()});}
     if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='artists')await new Promise(resolve=>setTimeout(resolve,300));
-   if(u.pathname.endsWith('/state'))out={csrf:'fixture-token',me,mapProvider:{provider:mapProvider},artists:[artist],orders:me?[{...order,status:'Confirmed',canComplete:me.role==='partner'}]:[],users:me?.role==='admin'?[customer]:[],categories:['Makeup','Hair','Mehndi','Nails'].map(name=>({name,visible:true})),reviews:[],weeklySlots:{[artist.id]:slots},leaveDates:{},log:[]};
+   if(u.pathname.endsWith('/state'))out={csrf:'fixture-token',me,mapProvider:{provider:mapProvider},artists:[((me?.role==='admin'&&u.searchParams.get('page')?.startsWith('admin-'))||(me?.role==='partner'&&u.searchParams.get('page')?.startsWith('partner-')))?{...artist,partnerCode}:artist],orders:me?[{...order,status:'Confirmed',canComplete:me.role==='partner'}]:[],users:me?.role==='admin'?[customer]:[],categories:['Makeup','Hair','Mehndi','Nails'].map(name=>({name,visible:true})),reviews:[],weeklySlots:{[artist.id]:slots},leaveDates:{},log:[]};
     if(u.pathname==='/api/contact'&&++contactAttempts===1)return r.fulfill({status:502,json:{error:'We couldn’t confirm your message was sent.'}});
     if(u.pathname.endsWith('/auth/login')){const identity=r.request().postDataJSON().identity;me=[admin,partner,customer].find(x=>x.email===identity)||customer;}
     if(u.pathname.endsWith('/auth/register'))me=customer;
@@ -149,41 +150,61 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await zoom.focus();await p.keyboard.press('Enter');
   await dialog.getByRole('button',{name:'Close photo'}).click();
   await dialog.waitFor({state:'detached'});
-  await p.locator('.profile-portrait [data-preview-photo]').click();
-  await dialog.waitFor();await p.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+  const portrait=p.locator('.profile-portrait');
+  assert.equal(await portrait.locator('[data-preview-photo]').count(),0);
+  assert.equal(await portrait.evaluate(el=>getComputedStyle(el).borderRadius),'50%');
+  assert.equal(await portrait.evaluate(el=>el.getBoundingClientRect().width),112);
+  await portrait.click();assert.equal(await dialog.count(),0);
+  assert.equal(await p.getByText(partnerCode,{exact:true}).count(),0);
   await p.setViewportSize({width:390,height:850});
-
+  assert.equal(await portrait.evaluate(el=>el.getBoundingClientRect().width),76);
+  assert.ok(await portrait.evaluate(el=>el.getBoundingClientRect().right<document.querySelector('.artist-profile-heading h1').getBoundingClientRect().left));
   await p.getByRole('link',{name:'Book now'}).click();await p.waitForURL('**/login.html?next=*');
   denied=true;
   await signIn(customer);
   await p.waitForURL('**/book.html?*');
-  await p.locator('#serviceFallback[open]').waitFor();
-  await p.locator('.booking-portrait button').click();
-  await dialog.getByRole('img').waitFor();
-  await p.mouse.click(2,2);
-  await dialog.waitFor({state:'detached'});
+  await p.locator('#pinLabel').getByText(/Map imagery is unavailable/).waitFor();
+  assert.equal(await p.locator('#serviceFallback,[name=serviceLat],[name=serviceLng],[data-action=service-coordinate]').count(),0);
+  assert.equal(await p.getByText(/Enter coordinates|Service latitude|Service longitude/).count(),0);
+  await p.getByRole('button',{name:'Use my location'}).click();
+  await p.locator('#pinLabel').getByText('Service location selected.').waitFor();
+  const assertStaticBookingPortrait=async()=>{
+   const photo=p.locator('.booking-portrait img');
+   for(const viewport of [{width:390,height:850},{width:1280,height:850}]){
+    await p.setViewportSize(viewport);
+    await photo.waitFor();
+    assert.equal(await p.locator('.booking-portrait button,.booking-portrait [data-preview-photo]').count(),0);
+    await photo.click();
+    assert.equal(await dialog.count(),0);
+   }
+   await p.setViewportSize({width:390,height:850});
+  };
+  await assertStaticBookingPortrait();
 
   assert.ok(tiles>0);
   denied=false;
   await p.locator('#slotChoices button').first().waitFor();
   assert.equal(await p.getByRole('button',{name:/Booked/}).isDisabled(),true);
-  assert.equal(await p.locator('[name=serviceLat]').inputValue(),'18.52','Service coordinates carry through sign-in to checkout');
+  assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('fya-service-pin')).lat),18.52,'Selected service location carries through sign-in to checkout');
   await p.locator('#pin').fill('411001');
   assert.equal(await p.locator('[name=appointmentDate]').inputValue(),nextDate,'first open date replaces unavailable today');
   await p.locator('[name=appointmentDate]').fill(now);
   await p.locator('#slotChoices').getByText('This is not one of the artist’s working days.').waitFor();
   await p.locator('[data-action=next-available]').click();await p.locator('#slotChoices [data-action^="slot:"]').first().click();
-  await p.getByRole('radio',{name:/Hair/}).check();
-  assert.equal(await p.locator('[name=bookingService]:checked').count(),1);
+  await p.getByRole('checkbox',{name:/Hair/}).check();
+  assert.equal(await p.locator('[name=bookingService]:checked').count(),2);
+  await p.getByRole('button',{name:'Increase Makeup quantity'}).click();
+  assert.equal(await p.getByRole('spinbutton',{name:'Makeup quantity'}).inputValue(),'2');
+  assert.equal(await p.getByRole('button',{name:'Increase Hair quantity'}).isDisabled(),true);
+  await p.locator('#paymentSummary').getByText('₹2,600',{exact:true}).waitFor();
+  await p.locator('#paymentSummary').getByText('₹520',{exact:true}).waitFor();
   await p.getByRole('button',{name:'Pay advance'}).click();
   await p.getByRole('status').getByText('Opening secure checkout…').waitFor();
   await p.locator('#checkoutError').getByText(/RAZORPAY_AUTH.*fixture-reference/).waitFor();
   await p.getByRole('button',{name:'Pay advance'}).click();await p.waitForURL('**/booking.html?*');await p.getByRole('link',{name:'Download receipt'}).waitFor();
-  await p.locator('.booking-artist-summary .photo-trigger').click();
-  await dialog.getByRole('button',{name:'Close photo'}).click();
-  await dialog.waitFor({state:'detached'});
+  await assertStaticBookingPortrait();
   const payload=written.find(w=>w.path==='/api/bookings').body;
-  assert.equal(payload.service,'Hair');assert.equal(payload.services,undefined);assert.equal(payload.pin,'411001');
+  assert.deepEqual(payload.services,[{name:'Makeup',quantity:2},{name:'Hair',quantity:1}]);assert.equal(payload.service,undefined);assert.equal(payload.pin,'411001');assert.equal(payload.lat,18.52);assert.equal(payload.lng,73.86);
   assert.ok(written.some(w=>w.path.endsWith('/verify')));
   await logout();await go('login.html');await signIn(admin);
   await p.waitForURL('**/admin-profile.html');
@@ -196,7 +217,7 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   assert.equal(await p.locator('[name=slotEndMeridiem]').inputValue(),'PM');
   await p.locator('#partnerCenter:not([hidden])').waitFor();
   await p.locator('#partnerCenter').click();
-  assert.match(await p.locator('[name=lat]').inputValue(),/^18\./);assert.match(await p.locator('[name=lng]').inputValue(),/^73\./);
+  assert.equal(await p.locator('[name=lat],[name=lng]').count(),0);assert.equal(await p.getByText(/Base latitude|Base longitude|enter coordinates/i).count(),0);await p.locator('#partnerPinLabel').getByText('Partner base location selected.').waitFor();
   await p.locator('form[data-form=partner] [name=email]').fill('artist@example.test');
   await p.locator('form[data-form=partner] [name=phone]').fill('+919999999991');
   await p.locator('[name=slotStartHour]').selectOption('12');
@@ -205,12 +226,30 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await p.locator('[name=slotEndMinute]').selectOption('05');
   await p.getByRole('button',{name:'Save partner'}).click();
   await p.waitForURL('**/admin-partners.html');
-  const savedSlot=written.find(x=>x.path==='/api/admin/partners/'+artist.id).body.slots[0];
+  await p.locator('#partnerSearch').fill(partnerCode.toLowerCase());
+  await p.locator('#partnerDirectory').getByText('Test Artist',{exact:true}).waitFor();
+  await p.locator('#partnerDirectory').getByText(partnerCode,{exact:true}).waitFor();
+  await p.locator('#partnerSearch').fill('no-such-partner');
+  await p.locator('#partnerDirectory').getByText('No records to show.').waitFor();
+  await p.locator('#partnerSearch').fill('');
+  await p.locator('#partnerDirectory').getByRole('link',{name:'Edit'}).click();
+  await p.locator('.partner-code').getByText(partnerCode,{exact:true}).waitFor();
+  const savedPartner=written.find(x=>x.path==='/api/admin/partners/'+artist.id).body;assert.ok(Math.abs(savedPartner.lat-artist.lat)<.01);assert.ok(Math.abs(savedPartner.lng-artist.lng)<.01);const savedSlot=savedPartner.slots[0];
   assert.deepEqual([savedSlot.start,savedSlot.end],['12:00','13:05']);
 
   await go('admin-orders.html?id='+order.id);
   assert.deepEqual(await p.locator('[name=orderStatus] option').allTextContents(),['All','Confirmed','Completed','Cancelled']);
-  await p.locator('#orderPanel').getByText('Confirmed',{exact:true}).waitFor();
+  await p.locator('#orderPanel .tag').filter({hasText:'Confirmed'}).waitFor();
+  const override=p.locator('[data-form="order-status"]');
+  await override.getByLabel('Order status').selectOption('Completed');
+  await override.getByLabel('Reason for status change').fill('Fixture manual override');
+  p.once('dialog',d=>d.dismiss());
+  await override.getByRole('button',{name:'Update status'}).click();
+  assert.equal(written.filter(w=>w.path.endsWith('/status')).length,0);
+  p.once('dialog',d=>d.accept());const overrideReq=p.waitForRequest(r=>r.url().endsWith('/status'));
+  await override.getByRole('button',{name:'Update status'}).click();await overrideReq;
+  await p.getByText('Order status updated to Completed.',{exact:true}).waitFor();
+  assert.deepEqual(written.find(w=>w.path.endsWith('/status')).body,{status:'Completed',reason:'Fixture manual override'});
   await p.getByRole('spinbutton',{name:'Refund amount (₹)'}).fill('60');
   await p.getByRole('textbox',{name:'Refund reason'}).fill('Cancelled service');p.once('dialog',d=>d.accept());
   const refundReq=p.waitForRequest(r=>r.url().endsWith('/refund'));
@@ -218,22 +257,61 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await refundReq;
   assert.deepEqual(written.find(w=>w.path.endsWith('/refund')).body,{reason:'Cancelled service',amountPaise:6000});
   await logout();await go('login.html');await signIn(partner);
-  await p.waitForURL('**/partner-profile.html');await p.getByRole('button',{name:'Save days off'}).click();
+  await p.waitForURL('**/partner-profile.html');await p.locator('.partner-code').getByText(partnerCode,{exact:true}).waitFor();await p.getByRole('button',{name:'Save days off'}).click();
+  await go('partner-orders.html');
+  assert.equal(await p.getByRole('button',{name:'Cancel order',exact:true}).count(),0);
+  await p.getByRole('button',{name:'Complete order'}).click();
+  await p.getByRole('dialog',{name:'Complete this order?'}).getByRole('button',{name:'Keep confirmed'}).click();
+  assert.equal(written.filter(w=>w.path.endsWith('/status')).length,1);
   await go('partner-order.html?id='+order.id);
+  await p.getByRole('button',{name:'Complete order'}).click();
+  await p.getByRole('dialog',{name:'Complete this order?'}).getByRole('button',{name:'Keep confirmed'}).click();
+  assert.equal(written.filter(w=>w.path.endsWith('/status')).length,1);
+  await p.getByRole('button',{name:'Complete order'}).click();
   await p.getByRole('checkbox',{name:/remaining balance/}).check();
   const statusReq=p.waitForRequest(r=>r.url().endsWith('/status'));
-  await p.getByRole('button',{name:'Mark completed'}).click();
+  await p.getByRole('button',{name:'Confirm completion'}).click();
   await statusReq;
-  assert.deepEqual(written.find(w=>w.path.endsWith('/status')).body,{status:'Completed',balanceReceived:true});
+  assert.deepEqual(written.filter(w=>w.path.endsWith('/status')).at(-1).body,{status:'Completed',balanceReceived:true});
   await p.setViewportSize({width:320,height:720});await go('index.html');
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'320px profile links overflow');
   await logout();await go('login.html');await signIn(admin);await p.waitForURL('**/admin-profile.html');
   mapProvider='openfreemap';await go('admin-partner-form.html');
   await p.locator('#partnerMap .maplibregl-canvas').waitFor();
   await p.locator('#partnerCenter:not([hidden])').waitFor();
-  await p.locator('#partnerCenter').click();
-  assert.match(await p.locator('#partnerPinLabel').textContent(),/Partner base location selected/);
+  assert.equal(await p.locator('[name=lat],[name=lng]').count(),0);
+  assert.match(await p.locator('#partnerPinLabel').textContent(),/Select the partner/);
+  const newPartnerForm=p.locator('form[data-form=partner]');
+  for(const [name,value] of Object.entries({name:'New artist',email:'new-artist@example.test',phone:'+919999999992',password:'Fixture-password-123',area:'Pune',svc:'Nail paint',price:'1000'}))await newPartnerForm.locator('[name='+name+']').fill(value);
+  for(const [name,value] of Object.entries({slotStartHour:'10',slotStartMinute:'00',slotStartMeridiem:'AM',slotEndHour:'11',slotEndMinute:'00',slotEndMeridiem:'AM'}))await newPartnerForm.locator('[name='+name+']').selectOption(value);
+  await p.getByRole('button',{name:'Save partner'}).click();
+  await p.locator('#partnerPinLabel').getByText(/before saving/).waitFor();
+  assert.equal(written.filter(w=>w.path==='/api/admin/partners').length,0,'No map pin must prevent partner creation');
+  await p.locator('#partnerMap .maplibregl-canvas').click({position:{x:100,y:100}});
+  await p.locator('#partnerPinLabel').getByText('Partner base location selected.').waitFor();
+  await p.getByRole('button',{name:'Save partner'}).click();
+  await p.waitForURL('**/admin-partners.html');
+  const created=written.find(w=>w.path==='/api/admin/partners').body;
+  assert.ok(created.lat>18&&created.lat<19&&created.lng>73&&created.lng<74,'Map-selected Pune location is submitted automatically');
+
+  // Load every entry point, including pages not needed by the interaction tests.
+  for(const [account,pages] of [
+   [null,['index','artists','artist?id='+artist.id,'about','policy','contact','404','login','register']],
+   [customer,['account','book?id='+artist.id,'bookings','booking?id='+order.id]],
+   [partner,['partner-orders','partner-order?id='+order.id,'partner-schedule','partner-profile']],
+   [admin,['admin-dashboard','admin-partners','admin-partner-form?id='+artist.id,'admin-categories','admin-slots?id='+artist.id,'admin-orders','admin-users','admin-reviews','admin-profile']]
+  ]){
+   me=account;
+   for(const entry of pages){
+    const [name,query='']=entry.split('?');
+    const stateRequest=p.waitForRequest(r=>new URL(r.url()).pathname==='/api/state'&&new URL(r.url()).searchParams.get('page')===name);
+    await go(name+'.html'+(query?'?'+query:''));
+    await stateRequest;
+    const heading=await p.locator('main h1').first().textContent();
+    assert.doesNotMatch(heading,/Temporarily unavailable|Access denied/i,name);
+   }
+  }
   assert.deepEqual(errors,[]);
-  console.log('PASS: server-backed Contact form states and legacy link, responsive footer, zoomable gallery and booking photos, equal-sized category artwork, featured homepage, refund terms, mobile gallery and role-aware navigation, AM/PM slot round trip, skeleton and brush loading, map-free artist discovery, location permission fallback, checkout pin persistence, 403 tile fallback, first open date, one service, separate registration, three role profiles, footer links, admin map and statuses, payment and refund controls, and recoverable 502 with a visible reference.');
+  console.log('PASS: server-backed Contact form states and legacy link, responsive footer, zoomable portfolio gallery and static booking portraits, equal-sized category artwork, featured homepage, refund terms, mobile gallery and role-aware navigation, AM/PM slot round trip, skeleton and brush loading, map-free artist discovery, location permission fallback, checkout pin persistence, 403 map failure and geolocation recovery, map-only selection, first open date, multi-service quantity totals, separate registration, three role profiles, footer links, admin map and statuses, payment and refund controls, and recoverable 502 with a visible reference.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,5 +1,12 @@
 'use strict';
 /* partner-profile.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'partner-profile',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead();
+}
+
 let leaveMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 let pendingDays=new Set();
 const leaveWidget=()=>renderTemplate("partner-profile-leavewidget");
@@ -33,6 +40,7 @@ function renderLeaveCalendar(){
 const pageView=()=>{const a=artistBy(me?.artistId);return renderTemplate("partner-profile-pageview-intro")+renderTemplate("partner-profile-pageview", {
   content_1: profileImage(a,'Photo for '+a.name,'profile-art',true),
   a_name_2: esc(a.name),
+  partner_code: esc(a.partnerCode||'Not available'),
   a_category_a_area_3: esc(a.category+' · '+a.area),
   a_years_4: esc(a.years||0),
   a_bio_5: esc(a.bio||''),
@@ -60,14 +68,10 @@ async function perform(e){
  if(act==='leave-day'&&val>=puneDate()){if(pendingDays.has(val))pendingDays.delete(val);else pendingDays.add(val);renderLeaveCalendar();$('[data-action="leave-day:'+val+'"]')?.focus();return;}
  if(act==='leave-save'){await api('/partner/leave','PATCH',{days:[...pendingDays].filter(d=>d>=puneDate()).sort()});toast('Days off saved. Existing bookings remain.');return;}
 }
-async function submit(f){
- const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
-}
 
 function render(){
  main.innerHTML=pageView();
  renderLeaveCalendar();
- 
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -79,25 +83,15 @@ main.addEventListener('click',e=>{
  perform(e).catch(err=>toast(err.message));
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
-main.addEventListener('submit',async e=>{
- const f=e.target;if(!f.dataset.form)return;e.preventDefault();
- const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
- try{await submit(f);}catch(err){toast(err.message);}finally{if(b)b.disabled=false;}
-});
 
 async function boot(){
-
  try{
-  
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("partner-profile-boot-intro");return;}
+  if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
+  if(me?.role!=='partner'){renderShell();main.innerHTML=renderTemplate("partner-profile-boot-intro");return;}
   renderShell();pendingDays=new Set(leaveSetFor(me?.artistId));render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("partner-profile-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("partner-profile-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("partner-profile-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

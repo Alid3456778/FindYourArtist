@@ -17,7 +17,7 @@ if(require.main!==module){
    }
    assert.equal(message.to.address,'fixture@gmail.com','test-mode email must go to the configured Gmail inbox');
    assert.match(message.subject,/^\[TEST\] Booking confirmed: FYA-/);
-   assert.match(message.text,/Advance received: ₹(?:700|500)\.00/);
+   assert.match(message.text,/Advance received: ₹(?:700\.00|500\.00|1,909\.60|1909\.60)/);
    if(process.env.TEST_SMTP_FAIL==='yes')throw Object.assign(new Error('Fixture SMTP down'),{code:'ETIMEDOUT'});
    return {accepted:[message.to.address]};
   },close(){}
@@ -115,11 +115,21 @@ async function main(){
   await fail(guest('/api/admin/categories',{name:'Guest category'}),401);
   const location={lat:18.5204,lng:73.8567},slot1={start:'11:00',end:'13:00',period:'Morning'},slot2={start:'15:00',end:'17:00',period:''};
   const profile={name:'Integration artist',email:'partner@example.test',phone:'+12025550101',password:pass,category:'Nails',area:'Pune',radius:10,years:3,...location,
-   days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],services:[['Manicure',3500],['Styling',2500],['Fixture provider rejection',10]],slots:[slot1,slot2],profilePhoto:null,portfolioPhotos:[]};
+   days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],services:[['Manicure',3500,3],['Styling',2500],['Fixture provider rejection',10]],slots:[slot1,slot2],profilePhoto:null,portfolioPhotos:[]};
   const {id}=await must(admin('/api/admin/partners',profile));
   await must(partner('/api/auth/login',{identity:profile.email,password:pass}));
   for(const [c,label,phone] of [[a,'one','+12025550102'],[b,'two','+12025550103']])await must(c('/api/auth/register',{name:'Customer '+label,email:label+'@example.test',phone,password:pass}));
   await fail(a('/api/admin/categories',{name:'Customer category'}),403);
+  const partnerCode=(await must(partner('/api/state?page=partner-profile'))).artists[0].partnerCode;
+  assert.match(partnerCode,/^FYA-P-[0-9A-F]{24}$/);
+  assert.equal((await must(admin('/api/state?page=admin-partners'))).artists[0].partnerCode,partnerCode);
+  assert.equal((await must(admin('/api/state?page=admin-partner-form&id='+id))).artists[0].partnerCode,partnerCode);
+  for(const c of [guest,a,b,partner,admin]){
+   assert.equal((await must(c('/api/state?page=artist&id='+id))).artists[0].partnerCode,undefined);
+   assert.equal((await must(c('/api/state?page=artists'))).artists[0].partnerCode,undefined);
+   assert.equal((await must(c('/api/nearby?lat=18.52&lng=73.85'))).artists[0].partnerCode,undefined);
+  }
+
   assert.equal((await must(guest('/api/nearby?lat=18.52&lng=73.85&pin=411038'))).artists.length,1);
   assert.equal((await must(guest('/api/nearby?lat=18.74&lng=73.85&pin=411038'))).artists.length,0);
   assert.ok(!JSON.stringify(await must(guest('/api/state'))).includes(profile.phone));
@@ -155,7 +165,16 @@ async function main(){
   const {slots}=await must(a(route));assert.equal(slots.length,2);assert.equal(slots[1].period,'');
   const body={artistId:id,date,slotId:slots[0].id,service:'Manicure',address:'12 Fixture Lane, Pune',pin:'411038',...location,phone:'+12025550102'};
   await fail(a('/api/bookings',{...body,lat:18.74}),422);
-  await fail(a('/api/bookings',{...body,services:['Manicure','Styling']}),400);
+  await fail(a('/api/bookings',{...body,services:['Manicure','Styling']}),400); // mixed formats rejected
+  const multiBody={...body};delete multiBody.service;
+  await fail(a('/api/bookings',{...multiBody,services:[]}),400);
+  await fail(a('/api/bookings',{...multiBody,services:[{name:'Manicure',quantity:1},{name:'Manicure',quantity:2}]}),400);
+  await fail(a('/api/bookings',{...multiBody,services:[{name:'Manicure',quantity:0}]}),400);
+  await fail(a('/api/bookings',{...multiBody,services:[{name:'Manicure',quantity:1.5}]}),400);
+  await fail(a('/api/bookings',{...multiBody,services:[{name:'Manicure',quantity:4}]}),422);
+  await fail(a('/api/bookings',{...multiBody,services:[{name:'Styling',quantity:2}]}),422);
+  await fail(a('/api/bookings',{...multiBody,services:[{name:'Unknown service',quantity:1}]}),422);
+  assert.deepEqual((await must(admin('/api/state?page=admin-partner-form&id='+id))).artists[0].services[0],['Manicure',3500,3]);
   const upcoming='/api/artists/'+id+'/availability?lat='+location.lat+'&lng='+location.lng;
   let open=await must(a(upcoming));
   assert.ok(open.dates.some(d=>d.date===date&&d.slots.length===2),'saved slots must appear in the availability calendar');
@@ -212,19 +231,52 @@ async function main(){
   }finally{await ordersCol.updateOne({id:bookingId},{$set:{dateKey:date}});}
 
   await fail(owner(base+'/status',{status:'Completed',balanceReceived:true}),403);
+  await fail(partner(base+'/status',{status:'Cancelled',balanceReceived:true,reason:'Not authorized'}),403);
+  await fail(partner(base+'/status',{status:'Confirmed',balanceReceived:true}),403);
+  await fail(partner(base+'/cancel',{}),403);
+  await fail(partner(base+'/approve-cancellation',{}),403);
+  await fail(partner(base+'/refund',{reason:'Not authorized',amountPaise:100}),403);
+  assert.equal((await must(owner('/api/state?page=booking&id='+bookingId))).orders.find(o=>o.id===bookingId).status,'Confirmed');
   await fail(partner(base+'/status',{status:'Completed'}),400);
   await fail(partner(base+'/status',{status:'Completed',balanceReceived:true}),409);
   const original=await ordersCol.findOne({id:bookingId});
-  const yesterday=new Date(Date.now()-86400000);
-  await ordersCol.updateOne({id:bookingId},{$set:{dateKey:yesterday.toISOString().slice(0,10),endAt:yesterday}});
+  // Admin can override an order at any time, independently of payment and balance.
+  await must(admin(base+'/status',{status:'Completed',reason:'Admin marked service done'}));
+  let overridden=await ordersCol.findOne({id:bookingId});
+  assert.equal(overridden.status,'Completed');assert.equal(overridden.balancePaidAt,undefined);
+  assert.equal(overridden.paymentStatus,original.paymentStatus);
+  assert.ok(overridden.statusChangedAt instanceof Date);
+  await must(admin(base+'/status',{status:'Completed',reason:'Repeated action'}));
+  assert.deepEqual((await ordersCol.findOne({id:bookingId})).statusChangedAt,overridden.statusChangedAt);
+  await must(admin(base+'/status',{status:'Confirmed',reason:'Correcting service status'}));
+  await must(admin(base+'/status',{status:'Cancelled',reason:'Admin cancelled appointment'}));
+  overridden=await ordersCol.findOne({id:bookingId});
+  assert.equal(overridden.status,'Cancelled');assert.equal(overridden.paymentStatus,original.paymentStatus);
+  assert.equal(overridden.refundAmountPaise,original.refundAmountPaise);
+  assert.equal(overridden.refundIntent,undefined);
+  assert.ok((await must(owner(route))).slots.some(s=>s.id===slots[0].id),'manual cancellation must release appointment');
+  const newHold=await must(stranger('/api/bookings',body));
+  await fail(admin(base+'/status',{status:'Confirmed',reason:'Slot now in use'}),409);
+  await must(stranger('/api/bookings/'+newHold.bookingId+'/abandon',{}));
+  await must(admin(base+'/status',{status:'Confirmed',reason:'Reopen original appointment'}));
+  assert.equal((await ordersCol.findOne({id:bookingId})).status,'Confirmed');
+  assert.ok(!(await must(owner(route))).slots.some(s=>s.id===slots[0].id),'reactivated appointment must reserve slot');
+
+  // Partner can mark the service complete the same day, not only at midnight.
+  const started=new Date(Date.now()-60000),todayKey=dayNow;
+  await ordersCol.updateOne({id:bookingId},{$set:{dateKey:todayKey,startAt:started,endAt:new Date(Date.now()+60000)}});
+  await ordersCol.updateOne({id:bookingId},{$set:{cancelRequestedAt:new Date()}});
+  await fail(partner(base+'/status',{status:'Completed',balanceReceived:true}),409);
+  await ordersCol.updateOne({id:bookingId},{$unset:{cancelRequestedAt:''}});
   const eligible=(await must(partner('/api/state?page=partner-order&id='+bookingId))).orders.find(o=>o.id===bookingId);
   assert.equal(eligible.canComplete,true);
   await must(partner(base+'/status',{status:'Completed',balanceReceived:true}));
   let completed=(await must(owner('/api/state?page=booking&id='+bookingId))).orders.find(o=>o.id===bookingId);
   assert.equal(completed.status,'Completed');assert.equal(completed.balanceRemaining,0);
-  await ordersCol.updateOne({id:bookingId},{$set:{dateKey:date,endAt:original.endAt}});
+  await ordersCol.updateOne({id:bookingId},{$set:{dateKey:date,startAt:original.startAt,endAt:original.endAt}});
   await must(owner(base+'/review',{rating:5,text:'Good service'}));await fail(owner(base+'/review',{rating:5,text:'Duplicate'}),409);
   const abandoned=await must(owner('/api/bookings',{...body,slotId:slots[1].id}));
+  await fail(admin('/api/bookings/'+abandoned.bookingId+'/status',{status:'Confirmed',reason:'Unpaid checkout'}),404);
   const abandonPath='/api/bookings/'+abandoned.bookingId+'/abandon';
   await fail(stranger(abandonPath,{}),404);
   assert.deepEqual(await must(owner(abandonPath,{})),{checking:false,released:true});
@@ -243,6 +295,7 @@ async function main(){
   assert.equal(waiting.status,'Confirmed');assert.equal(waiting.cancelRequested,true);
   await fail(admin(nextPath+'/approve-cancellation',{}),409);
   assert.equal((await must(admin(nextPath+'/refund',{reason:'Reviewed customer request',amountPaise:25000}))).status,'Cancelled');
+  await fail(admin(nextPath+'/status',{status:'Confirmed',reason:'Cannot reopen refund'}),409);
   assert.ok((await must(owner(route))).slots.some(s=>s.id===slots[1].id));
   const aged=await must(stranger('/api/bookings',{...body,slotId:slots[1].id,service:'Styling'}));
   await signBooking(stranger,aged);
@@ -251,8 +304,88 @@ async function main(){
   await must(stranger(agedPath+'/cancel',{}));
   await fail(stranger(agedPath+'/approve-cancellation',{}),403);
   assert.equal((await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===aged.bookingId).status,'Confirmed');
+  await must(admin(agedPath+'/status',{status:'Cancelled',reason:'Manually cancel aged request'}));
+  assert.equal((await ordersCol.findOne({id:aged.bookingId})).refundStatus,'review');
   await must(admin(agedPath+'/approve-cancellation',{}));
+  assert.equal((await ordersCol.findOne({id:aged.bookingId})).refundStatus,'Not due');
   assert.equal((await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===aged.bookingId).status,'Cancelled');
+
+  // Multi-service booking: unit prices come exclusively from stored service prices;
+  // surcharge is counted once and 20% advance is rounded in integer paise.
+  const updatedProfile={...profile,password:'',slots:[{...slot1,id:slots[0].id},{...slot2,id:slots[1].id,surcharge:47.99}]};
+  await must(admin('/api/admin/partners/'+id,updatedProfile,'PUT'));
+  const multi=await must(owner('/api/bookings',{...multiBody,slotId:slots[1].id,services:[{name:'Manicure',quantity:2,price:1},{name:'Styling',quantity:1}]}));
+  assert.equal(multi.razorpay.amount,190960);
+  await signBooking(owner,multi);
+  for(const [client,scope] of [[owner,'booking'],[partner,'partner-order'],[admin,'admin-orders'],[admin,'admin-dashboard']]){
+   const o=(await must(client('/api/state?page='+scope+'&id='+multi.bookingId))).orders.find(x=>x.id===multi.bookingId);
+   assert.deepEqual(o.items,[{name:'Manicure',quantity:2,price:3500,unitPrice:3500,lineTotal:7000},{name:'Styling',quantity:1,price:2500,unitPrice:2500,lineTotal:2500}]);
+   assert.equal(o.itemCount,3);assert.equal(o.total,9547.99);assert.equal(o.advancePaid,1909.60);assert.equal(o.balanceRemaining,7638.39);assert.equal(o.surcharge,47.99);
+   assert.match(o.service,/Manicure × 2, Styling × 1/);
+  }
+  const multiReceipt=await must(owner('/api/bookings/'+multi.bookingId+'/receipt'));
+  assert.match(multiReceipt,/2 × INR 3500\.00 = INR 7000\.00/);assert.match(multiReceipt,/Slot surcharge/);
+  const legacy=(await must(owner('/api/state?page=booking&id='+bookingId))).orders.find(x=>x.id===bookingId);
+  assert.equal(legacy.items[0].quantity,1);
+  // A later admin price/limit edit cannot change purchase snapshots.
+  await must(admin('/api/admin/partners/'+id,{...updatedProfile,services:[['Manicure',4500,1],['Styling',3000,1],['Fixture provider rejection',10]]},'PUT'));
+  assert.equal((await must(owner('/api/state?page=booking&id='+multi.bookingId))).orders.find(x=>x.id===multi.bookingId).total,9547.99);
+
+  // All category consumers must retain creation order, including alphabetically earlier additions.
+  const categoryNames=async (client,scope)=>(await must(client('/api/state?page='+scope+'&id='+id))).categories.map(c=>c.name);
+  const initialCategories=await categoryNames(admin,'admin-categories');
+  assert.deepEqual(initialCategories,['Makeup','Mehndi','Nails','Hair']);
+  await must(admin('/api/admin/categories',{name:'Z Spa'}));
+  await must(admin('/api/admin/categories',{name:'A Spa'}));
+  const appended=[...initialCategories,'Z Spa','A Spa'];
+  for(const [client,scope] of [[admin,'admin-categories'],[admin,'admin-partner-form'],[guest,'index'],[guest,'artists']])
+   assert.deepEqual(await categoryNames(client,scope),appended,scope);
+  await must(admin('/api/admin/categories/Z%20Spa',{visible:false},'PATCH'));
+  assert.deepEqual(await categoryNames(admin,'admin-categories'),appended);
+  assert.deepEqual(await categoryNames(guest,'index'),[...initialCategories,'A Spa']);
+  await must(admin('/api/admin/categories/Z%20Spa',{visible:true},'PATCH'));
+  assert.deepEqual(await categoryNames(guest,'index'),appended);
+  await must(admin('/api/admin/categories/Z%20Spa',{},'DELETE'));
+  await must(admin('/api/admin/categories',{name:'z spa'}));
+  assert.deepEqual(await categoryNames(guest,'index'),[...initialCategories,'A Spa','Z Spa']);
+  await must(admin('/api/admin/categories/Z%20Spa',{},'DELETE'));
+  await must(admin('/api/admin/categories/A%20Spa',{},'DELETE'));
+
+  // Category deletion must hide the catalog AND retain historical bookings, even for default categories.
+  const catPath='/api/admin/categories/Nails';
+  await fail(guest(catPath,{},'DELETE'),401);
+  await fail(partner(catPath,{},'DELETE'),403);
+  await fail(owner(catPath,{},'DELETE'),403);
+  await fail(admin(catPath,{},'DELETE',{'x-csrf-token':''}),403);
+  await must(admin('/api/admin/categories',{name:'Spa & Wellness'}));
+  await fail(admin('/api/admin/categories',{name:'spa & wellness'}),409);
+  assert.ok((await landing()).categories.some(c=>c.name==='Spa & Wellness'));
+  await must(admin('/api/admin/categories/Spa%20%26%20Wellness',{},'DELETE'));
+  assert.ok(!(await landing()).categories.some(c=>c.name==='Spa & Wellness'));
+  assert.ok((await must(guest('/api/state?page=artists'))).artists.some(x=>x.id===id));
+  await must(admin(catPath,{},'DELETE'));
+  await fail(admin(catPath,{},'DELETE'),404);
+  await fail(admin(catPath,{visible:true},'PATCH'),404);
+  for(const scope of ['index','artists','admin-categories','admin-partner-form']){
+   const state=await must((scope.startsWith('admin')?admin:guest)('/api/state?page='+scope+'&id='+id));
+   assert.ok(!state.categories.some(c=>c.name==='Nails'),scope);
+  }
+  assert.ok(!(await must(guest('/api/state?page=artists'))).artists.some(x=>x.id===id));
+  assert.ok(!(await must(guest('/api/nearby?lat=18.52&lng=73.85'))).artists.some(x=>x.id===id));
+  assert.equal((await must(owner(upcoming))).reason,'unavailable');
+  await fail(owner('/api/bookings',body),422);
+  const preserved=(await must(owner('/api/state?page=booking&id='+multi.bookingId))).orders.find(x=>x.id===multi.bookingId);
+  assert.equal(preserved.status,'Confirmed');assert.equal(preserved.total,9547.99);
+  assert.match(await must(owner('/api/bookings/'+multi.bookingId+'/receipt')),/2 × INR 3500/);
+  assert.equal((await must(partner('/api/state?page=partner-profile'))).artists[0].category,'Nails');
+  await fail(admin('/api/admin/partners',{...profile,email:'new@example.test',phone:'+12025550105'}),422);
+  await must(admin('/api/admin/partners/'+id,updatedProfile,'PUT')); // allow an existing artist edit without reassigning
+  await must(admin('/api/admin/categories',{name:'nails'})); // restore exact original name
+  assert.ok((await landing()).categories.some(c=>c.name==='Nails'));
+  assert.ok((await must(guest('/api/state?page=artists'))).artists.some(x=>x.id===id));
+  await must(admin('/api/admin/categories',{name:'spa & wellness'}));
+  assert.ok((await landing()).categories.some(c=>c.name==='Spa & Wellness'));
+  await must(admin('/api/admin/categories/Spa%20%26%20Wellness',{},'DELETE'));
 
   if(process.env.TEST_CHROMIUM_PATH){
    const browser=await require('playwright').chromium.launch({executablePath:process.env.TEST_CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
@@ -269,6 +402,40 @@ async function main(){
     await p.getByText('Confirmed advance',{exact:true}).waitFor();
     await p.goto(origin+'/admin-partners.html');
     await p.getByText('Integration artist',{exact:true}).waitFor();
+    await p.goto(origin+'/admin-categories.html');
+    const row=p.getByRole('row').filter({hasText:'Nails'});
+    await row.getByRole('button',{name:'Delete',exact:true}).waitFor();
+    p.once('dialog',d=>d.dismiss());await row.getByRole('button',{name:'Delete',exact:true}).click();
+    assert.equal(await row.count(),1);
+    p.once('dialog',d=>d.accept());await row.getByRole('button',{name:'Delete',exact:true}).click();
+    await row.waitFor({state:'detached'});
+    await p.getByText('Category deleted.',{exact:true}).waitFor();
+    await p.goto(origin+'/admin-partner-form.html?id='+id);
+    await p.locator('[name=category]').waitFor();
+    assert.equal(await p.locator('[name=category]').inputValue(),'Nails');
+    assert.match(await p.locator('[name=category] option:checked').textContent(),/deleted/);
+    await p.goto(origin+'/admin-categories.html');
+    await p.getByLabel('New category').fill('nails');
+    await p.getByRole('button',{name:'Add category'}).click();
+    await row.getByRole('button',{name:'Delete',exact:true}).waitFor();
+    await p.getByText('Category added.',{exact:true}).waitFor();
+    assert.equal(await p.locator('tbody tr').last().locator('td').first().textContent(),'Nails');
+    await p.getByLabel('New category').fill('Aardvark Spa');
+    await p.getByRole('button',{name:'Add category'}).click();
+    await p.getByRole('row').filter({hasText:'Aardvark Spa'}).waitFor();
+    assert.equal(await p.locator('tbody tr').last().locator('td').first().textContent(),'Aardvark Spa');
+    await p.goto(origin+'/index.html');
+    await p.getByRole('link',{name:/Aardvark Spa/}).waitFor();
+    assert.match(await p.locator('.category-grid > *').last().textContent(),/Aardvark Spa/);
+    await p.goto(origin+'/admin-categories.html');
+    await row.getByRole('button',{name:'Delete',exact:true}).waitFor();
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await p.setViewportSize({width:1280,height:850});
+    await row.getByRole('button',{name:'Delete',exact:true}).waitFor();
+    await row.getByRole('button',{name:'Hide',exact:true}).click();
+    await row.getByRole('button',{name:'Show',exact:true}).waitFor();
+    await row.getByRole('button',{name:'Show',exact:true}).click();
+    await row.getByRole('button',{name:'Hide',exact:true}).waitFor();
    }finally{await browser.close();}
   }
   await must(partner('/api/partner/leave',{days:[date]},'PATCH'));
@@ -278,7 +445,22 @@ async function main(){
   assert.equal((await must(owner('/api/state'))).orders.find(o=>o.id===bookingId).status,'Completed');
   await must(admin('/api/admin/partners/'+id+'/ban',{banned:true}));
   assert.equal((await must(guest('/api/nearby?lat=18.52&lng=73.85&pin=411038'))).artists.length,0);
-  console.log('PASS: real replica-set app, static UI, roles and CSRF, Pune radius, concurrent holds, single-service validation, open dates, verified webhook/callback replay, receipt and contact privacy, cache invalidation and scoped state, status transitions, balance, review, hold expiry, leave, ban, Gmail queue redirection/retry, and a redacted provider 502 that releases the hold.');
+  await must(admin('/api/admin/categories/Hair',{},'DELETE'));
+  const beforeRestart=await categoryNames(admin,'admin-categories');
+  const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill('SIGTERM');await stopped;
+  child=run(['--require',__filename,'server.js']);
+  for(let i=0;i<120;i++){
+   if(child.exitCode!=null)throw Error(logs);
+   try{if((await fetch(origin+'/api/health')).ok)break}catch{}
+   if(i===119)throw Error('Server restart timeout: '+logs);
+   await sleep(125);
+  }
+  assert.ok(!(await landing()).categories.some(c=>c.name==='Hair'),'deleted default must not reappear on restart');
+  assert.deepEqual(await categoryNames(admin,'admin-categories'),beforeRestart);
+  await must(admin('/api/admin/categories',{name:'Hair'}));
+  assert.ok((await landing()).categories.some(c=>c.name==='Hair'));
+  console.log('PASS: category add, hide/show, delete, restore, booking preservation, role access, catalog invalidation and restart persistence.');
+  console.log('PASS: real replica-set app, static UI, roles and CSRF, Pune radius, concurrent holds, multi-service selection, quantity limits and snapshot validation, open dates, verified webhook/callback replay, receipt and contact privacy, cache invalidation and scoped state, status transitions, balance, review, hold expiry, leave, ban, Gmail queue redirection/retry, and a redacted provider 502 that releases the hold.');
  }catch(e){console.error(logs);throw e}
  finally{
   if(child&&child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),sleep(2500)]);if(child.exitCode===null)child.kill('SIGKILL')}

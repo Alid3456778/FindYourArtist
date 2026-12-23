@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/partner-orders.css">
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
 <script src="assets/js/partner-orders.js" defer></script></head>
 <body data-page="partner-orders"><a href="#main" class="skip">Skip to content</a>
@@ -22,20 +23,27 @@
 
 <template id="partner-orders-bookingrows-2"><strong>{{o_customer_name_1}}</strong>{{content_2}}</template>
 
-<template id="partner-orders-bookingrows-3">
-<div class="row">{{content_1}}{{content_2}}</div></template>
+<template id="partner-orders-complete-dialog"><dialog class="order-confirm-dialog" id="completeOrderDialog" aria-labelledby="completeOrderTitle">
+  <form class="form" data-form="complete-order">
+    <h2 id="completeOrderTitle">Complete this order?</h2>
+    <p>Confirm that the appointment is finished and that you received the remaining balance directly from the customer. Choose Keep confirmed to close this dialog without changing the order.</p>
+    <label class="completion-check"><input type="checkbox" name="balanceReceived" value="yes" required><span>I completed the appointment and received the remaining balance.</span></label>
+    <p class="notice completion-error" role="alert" hidden></p>
+    <div class="row between"><button class="btn" type="button" data-action="dismiss-complete">Keep confirmed</button><button class="btn primary" type="submit">Confirm completion</button></div>
+  </form>
+</dialog></template>
 
 <template id="partner-orders-pageview-intro">
 <div class="intro">
   <p class="eyebrow">Partner workspace</p>
   <h1>Partner orders</h1>
-  <p class="muted">Manage your appointments.</p></div></template>
+  <p class="muted">Complete finished appointments. Cancellation requests are handled by admin.</p></div></template>
 
 <template id="partner-orders-pageview-item"><button class="chip" data-action="partner-filter:{{s_1}}" aria-pressed="{{s_All_2}}">{{s_3}}</button></template>
 
 <template id="partner-orders-pageview">
 <div class="card stack">
-  <div class="row" id="partnerFilters">{{content_1}}</div>
+  <div class="row" id="partnerFilters" role="group" aria-label="Filter orders by status">{{content_1}}</div>
   <div id="partnerRows"></div></div></template>
 
 <template id="partner-orders-boot-intro">

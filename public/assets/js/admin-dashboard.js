@@ -1,5 +1,35 @@
 'use strict';
 /* admin-dashboard.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'admin-dashboard',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead();
+}
+
+function paintDashboardActivity(items,activity){
+ if(me?.role!=='admin')return;
+ const box=$('#dashboard-order-activity');if(box){
+  const summary=box.querySelector('[data-order-notice-summary]'),list=box.querySelector('[data-order-notice-list]');
+  summary.textContent=notificationCount?notificationCount+' order'+(notificationCount===1?' has':'s have')+' unread updates.':'You’re up to date.';
+  list.replaceChildren();
+  for(const e of items){
+   const row=document.createElement('li');row.className='order-notice'+(!e.read?' unread':'');
+   const link=document.createElement('a');link.href=noticeHref(e);link.textContent=e.title+' · '+e.bookingId;
+   const description=document.createElement('small');description.textContent=e.message;
+   const time=document.createElement('time');time.dateTime=e.at;const d=new Date(e.at);time.textContent=Number.isNaN(+d)?'':d.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
+   row.append(link,description,time);list.append(row);
+  }
+  if(!items.length){const none=document.createElement('li');none.className='muted';none.textContent='No new order activity yet.';list.append(none);}
+ }
+ const adminLog=$('#dashboard-admin-activity');
+ if(adminLog&&Array.isArray(activity)){
+  adminLog.replaceChildren();
+  for(const event of activity){const row=document.createElement('p');row.textContent=new Date(event.createdAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' · '+event.action+' · '+event.target;adminLog.append(row);}
+  if(!activity.length){const none=document.createElement('p');none.className='muted';none.textContent='No recent changes.';adminLog.append(none);}
+ }
+}
+
 const bookingRows=(items=orders,context='admin')=>items.map(o=>[context==='partner'?renderTemplate("admin-dashboard-bookingrows", {
   encodeURIComponent_o_id_1: encodeURIComponent(o.id),
   o_id_2: esc(o.id)
@@ -64,12 +94,9 @@ async function perform(e){
  if(act==='order'){if(o)location.href='admin-orders.html?id='+encodeURIComponent(val);return;}
  if(act==='balance'&&o&&confirm('Record that the remaining balance was paid directly to the partner?')){await api('/bookings/'+encodeURIComponent(val)+'/balance','POST');await reloadState('Balance payment recorded.');return;}
 }
-async function submit(f){
- const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
-}
 main.addEventListener('change',e=>{
 const name=e.target.name;
-if(page==='admin-dashboard'&&/^(scope|month)-(advance|completed)$/.test(name)){
+if(/^(scope|month)-(advance|completed)$/.test(name)){
   const [kind,key]=name.split('-');metrics[key][kind==='scope'?'scope':'month']=e.target.value;
   $('#metric-month-'+key).hidden=metrics[key].scope!=='monthly';
   $('#metric-'+key).textContent=metrics[key].scope==='monthly'&&!metrics[key].month?'–':money(metricValue(key,metrics[key]));
@@ -79,7 +106,6 @@ if(page==='admin-dashboard'&&/^(scope|month)-(advance|completed)$/.test(name)){
 
 function render(){
  main.innerHTML=pageView();
- 
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -91,25 +117,15 @@ main.addEventListener('click',e=>{
  perform(e).catch(err=>toast(err.message));
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
-main.addEventListener('submit',async e=>{
- const f=e.target;if(!f.dataset.form)return;e.preventDefault();
- const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
- try{await submit(f);}catch(err){toast(err.message);}finally{if(b)b.disabled=false;}
-});
 
 async function boot(){
-
  try{
-  
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("admin-dashboard-boot-intro");return;}
+  if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
+  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-dashboard-boot-intro");return;}
   renderShell();render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("admin-dashboard-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("admin-dashboard-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-dashboard-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

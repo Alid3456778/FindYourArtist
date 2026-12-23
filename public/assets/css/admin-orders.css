@@ -26,3 +26,7 @@
 }
 .stack, .form {grid-template-columns:minmax(0,1fr)}
 .scroll, .stack>*, .form>* {min-width:0}
+
+.service-breakdown {display:grid;gap:8px;text-align:left;margin:10px 0}
+.service-breakdown:empty {display:none}
+.service-breakdown small {display:block;color:var(--muted)}

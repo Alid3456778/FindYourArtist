@@ -1,9 +1,32 @@
 'use strict';
 /* admin-partner-form.html: page-specific rendering, actions and state. */
-function partnerMapPanel(){return renderTemplate("admin-partner-form-partnermappanel");}
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'admin-partner-form',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead();
+}
+
+// Partner creation/edit owns its map state; no customer booking logic here.
+let partnerPinState=null;
+const partnerPicker=createMapBinding();
+function setPartnerPin(lat,lng){
+ const point=pointOf(lat,lng);if(!point)return;
+ partnerPinState={lat:Number(point.lat.toFixed(6)),lng:Number(point.lng.toFixed(6))};
+ partnerPicker.set(partnerPinState);
+ $('#partnerPinLabel').textContent='Partner base location selected.';
+}
+function bindMap(){
+ partnerPicker.bind($('#partnerMap'),()=>partnerPinState,setPartnerPin,$('#partnerPinLabel'),$('#partnerCenter'),{
+  selected:()=>partnerPinState?'Partner base location selected.':'Select the partner’s base location on the map.',
+  unavailable:()=>partnerPinState?'Map imagery is unavailable. Your saved partner location is retained.':'Map imagery is unavailable. Please try again when the map loads to select the partner’s base location.'
+ });
+}
+function partnerMapPanel(){return renderTemplate("admin-partner-form-partnermappanel",{location_message:partnerPinState?"Partner base location selected.":"Select the partner’s base location on the map."});}
 const serviceFields=(s=['',''])=>renderTemplate("admin-partner-form-servicefields", {
   s_1: esc(s[0]),
-  s_2: esc(s[1])
+  s_2: esc(s[1]),
+  s_3: esc(s[2]??1)
  });
 const twoDigits=n=>String(n).padStart(2,'0');
 function slotClockFields(label,name,value){
@@ -38,18 +61,22 @@ const slotFields=(w={})=>renderTemplate("admin-partner-form-slotfields", {
   content_4: slotClockFields('End time','slotEnd',w.end),
   w_surcharge_5: esc(w.surcharge||'')
  });
+function categoryOptions(artist){
+ const names=categories.map(c=>c.name);
+ if(artist?.category&&!names.includes(artist.category))names.unshift([artist.category,artist.category+' (deleted — reassign or restore)']);
+ return names;
+}
 const pageView=()=>{const a=artists.find(x=>x.id===q.get('id'));return renderTemplate("admin-partner-form-pageview-intro", {
-  content_1: a?'Edit partner':'Add partner'
+  content_1: a?'Edit partner':'Add partner',
+  partner_code: a?.partnerCode?renderTemplate("admin-partner-form-partner-code",{code:esc(a.partnerCode)}):''
  })+renderTemplate("admin-partner-form-pageview", {
   a_id_1: esc(a?.id||''),
   a_name_2: esc(a?.name),
   a_email_3: esc(a?.email||''),
   a_phone_4: esc(a?.phone||''),
   content_5: field('Password','password','password','',`autocomplete="new-password" minlength="12" ${a?'':'required'}`),
-  content_6: select('Category','category',categories.map(c=>c.name),a?.category),
+  content_6: select('Category','category',categoryOptions(a),a?.category),
   a_area_7: esc(a?.area||''),
-  a_lat_8: esc(a?.lat??''),
-  a_lng_9: esc(a?.lng??''),
   a_radius_10: esc(a?.radius||10),
   a_years_11: esc(a?.years||1),
   partnerMapPanel_12: partnerMapPanel(),
@@ -77,29 +104,28 @@ async function perform(e){
 async function submit(f){
  const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
  if(f.dataset.form==='partner'){
-  const services=d.getAll('svc').map((name,i)=>[name.trim(),Number(d.getAll('price')[i])]);
+  if(!v('category'))throw Error('Add a category in Admin → Categories first.');
+  const services=d.getAll('svc').map((name,i)=>[name.trim(),Number(d.getAll('price')[i]),Number(d.getAll('maxQuantity')[i])]);
   const days=d.getAll('day'),starts=readSlotClock(d,'slotStart'),ends=readSlotClock(d,'slotEnd'),periods=d.getAll('slotPeriod'),ids=d.getAll('slotId');
   const slots=starts.map((start,i)=>({id:ids[i]||('slot-'+Date.now()+'-'+i),start,end:ends[i],period:PERIODS.includes(periods[i])?periods[i]:'',surcharge:Number(d.getAll('slotSurcharge')[i]||0)})).sort((a,b)=>minOf(a.start)-minOf(b.start));
   $('#inlineSlotError').hidden=true;
   if(days.length&&!slots.length){inlineSlotError('Add at least one start and end time, or uncheck all working days.');return;}
   if(slots.some(w=>!Number.isFinite(minOf(w.start))||!Number.isFinite(minOf(w.end))||minOf(w.end)<=minOf(w.start))){inlineSlotError('Each slot needs a start time and a later end time.');return;}
   if(slots.some((w,i)=>i>0&&minOf(w.start)<minOf(slots[i-1].end))){inlineSlotError('Two slots overlap. Adjust the times before saving.');return;}
+  if(!partnerPinState){const label=$('#partnerPinLabel');label.textContent='Select the partner’s base location on the map before saving.';label.scrollIntoView({block:'center'});throw Error(label.textContent);}
   const photoData=window.FYAPhotos?.data(f)||{};
-  const body={...photoData,name:v('name'),email:v('email'),phone:v('phone'),password,bio:v('bio'),category:v('category'),area:v('area'),radius:Number(v('radius')),years:Number(v('years')),lat:Number(v('lat')),lng:Number(v('lng')),days,services,slots};
+  const body={...photoData,name:v('name'),email:v('email'),phone:v('phone'),password,bio:v('bio'),category:v('category'),area:v('area'),radius:Number(v('radius')),years:Number(v('years')),lat:partnerPinState.lat,lng:partnerPinState.lng,days,services,slots};
   const id=f.dataset.id;await api('/admin/partners'+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',body);
   location.href='admin-partners.html';
  }
 }
-main.addEventListener('change',e=>{
-const name=e.target.name;
-if(page==='admin-partner-form'&&['lat','lng'].includes(name)){const p=pointOf(partnerLat()?.value,partnerLng()?.value);if(p)partnerPicker?.set(p);}
-});
 
 function render(){
+ const artist=artists.find(x=>x.id===q.get('id'));
+ partnerPinState=pointOf(artist?.lat,artist?.lng);
  main.innerHTML=pageView();
  window.FYAPhotos?.bind(main);
  bindMap();
- 
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -118,18 +144,13 @@ main.addEventListener('submit',async e=>{
 });
 
 async function boot(){
-
  try{
-  
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("admin-partner-form-boot-intro");return;}
+  if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
+  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-partner-form-boot-intro");return;}
   renderShell();render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("admin-partner-form-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("admin-partner-form-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-partner-form-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

@@ -35,3 +35,5 @@
 .slot-clock-parts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
 .slot-clock-parts select {padding-inline:.38rem}
 .slot-clock-parts label {min-width:0;font-size:.82rem}
+
+.partner-code code {color:var(--wine);font-size:.9rem;overflow-wrap:anywhere;user-select:all}

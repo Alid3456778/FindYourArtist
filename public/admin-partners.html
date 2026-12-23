@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/admin-partners.css">
 <script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/notifications.js" defer></script>
 <script src="assets/shared/footer.js" defer></script>
 <script src="assets/js/admin-partners.js" defer></script></head>
 <body data-page="admin-partners"><a href="#main" class="skip">Skip to content</a>
@@ -29,7 +30,7 @@
 
 <template id="admin-partners-body-item-3"><p class="history-empty">No {{itemName_1}} yet.</p></template>
 
-<script type="text/html" id="admin-partners-body"><tr class="directory-row" role="row"><th class="directory-name" scope="row" role="rowheader"><strong>{{name_1}}</strong></th>
+<script type="text/html" id="admin-partners-body"><tr class="directory-row" role="row"><th class="directory-name" scope="row" role="rowheader"><strong>{{name_1}}</strong><small class="directory-id">{{partner_code}}</small></th>
   {{content_2}}
   <td role="cell" class="directory-history"><button class="history-toggle" type="button" data-history aria-expanded="false" aria-controls="{{id_3}}" aria-label="View {{itemName_4}} for {{name_5}} ({{label_6}})"><span data-toggle-copy>View {{itemName_7}}</span><span class="history-count" aria-hidden="true">{{items_length_8}}</span>{{chevron_9}}</button></td>
   <td role="cell" class="directory-actions">{{actions_10}}</td></tr>
@@ -59,7 +60,12 @@
 <template id="admin-partners-pageview"><section class="card">
   <div class="row between">
   <h2>Artist directory</h2><a class="btn primary" href="admin-partner-form.html">+ Add partner</a></div>
-{{content_1}}</section>
+<div class="partner-search">
+  <label class="field" for="partnerSearch">Find a partner</label>
+  <input type="search" id="partnerSearch" placeholder="Search name or Partner ID" aria-controls="partnerDirectory">
+  <small>Paste the ID from the artist's own profile.</small>
+</div>
+<div id="partnerDirectory">{{content_1}}</div></section>
 <section class="card section">
   <h2>Partner days off</h2>{{content_2}}</section></template>
 

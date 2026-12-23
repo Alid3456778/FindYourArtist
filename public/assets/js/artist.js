@@ -1,16 +1,23 @@
 'use strict';
 /* artist.html: page-specific rendering, actions and state. */
+// Load only this page's data; the shared api() helper handles HTTP and CSRF.
+async function refresh(){
+ const params=new URLSearchParams({page:'artist',...(q.has('id')?{id:q.get('id')}:{})});
+ applyState(await api('/state?'+params));
+ stageNotificationRead();
+}
+
 function artistPortfolio(a){
  const photos=(a.portfolioPhotos||[]).filter(safeURL);
  return renderTemplate("artist-artistportfolio", {
-  content_1: photos.length?photos.map((url,i)=>photoButton(localPhoto(url,a.name+' portfolio photo '+(i+1)),a.name+' portfolio photo '+(i+1),i>=4?'portfolio-extra':'')).join(''):renderTemplate("artist-artistportfolio-item"),
+  content_1: photos.length?photos.map((url,i)=>photoButton(localPhoto(url,a.name+' portfolio photo '+(i+1)),a.name+' portfolio photo '+(i+1),portfolioPhotoClass(a,url)+(i>=4?' portfolio-extra':''))).join(''):renderTemplate("artist-artistportfolio-item"),
   content_2: photos.length>4?renderTemplate("artist-artistportfolio-item-2", {
   chevron_1: chevron
  }):''
  });
 }
-const pageView=()=>{const a=currentArtist();if(!artists.some(x=>x.id===a.id))return views['404']();return renderTemplate("artist-pageview", {
-  content_1: artistPortrait(a,'profile-portrait',true,true),
+const pageView=()=>{const a=currentArtist();if(!artists.some(x=>x.id===a.id))return missingPageView();return renderTemplate("artist-pageview", {
+  content_1: artistPortrait(a,'profile-portrait',true,false),
   artistPortfolio_a_2: artistPortfolio(a),
   a_category_3: esc(a.category),
   a_area_4: esc(a.area),
@@ -45,13 +52,9 @@ async function perform(e){
  const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
 }
-async function submit(f){
- const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
-}
 
 function render(){
  main.innerHTML=pageView();
- 
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -63,39 +66,27 @@ main.addEventListener('click',e=>{
  perform(e).catch(err=>toast(err.message));
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
-main.addEventListener('submit',async e=>{
- const f=e.target;if(!f.dataset.form)return;e.preventDefault();
- const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
- try{await submit(f);}catch(err){toast(err.message);}finally{if(b)b.disabled=false;}
-});
 function initialLoading(){
- if(!['index','artists','artist','book'].includes(page))return;
  $('#header').className='top';
  $('#header').innerHTML=renderTemplate("artist-initialloading", {
   logo_1: logo
  });
- main.className='wrap '+(page==='index'?'':'pad');
+ main.className='wrap pad';
  main.setAttribute('aria-busy','true');
  main.innerHTML=renderTemplate("artist-initialloading-intro", {
-  content_1: page==='artists'?renderTemplate("artist-initialloading-title"):page==='artist'?renderTemplate("artist-initialloading-title-2"):renderTemplate("artist-initialloading-title-3")
+  content_1: renderTemplate("artist-initialloading-title-2")
  })+renderTemplate("artist-initialloading-2", {
-  content_1: brushLoader('Loading '+(page==='artists'?'artists':page==='artist'?'artist profile':'booking details')+'…'),
-  skeletonCards_page_artists_2: skeletonCards(page==='artists'?4:2)
+  content_1: brushLoader('Loading artist profile…'),
+  skeletonCards_page_artists_2: skeletonCards(2)
  });
 }
 async function boot(){
-
  try{
   initialLoading();
   await refresh();
   main.removeAttribute('aria-busy');
-  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
-  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
-  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("artist-boot-intro");return;}
   renderShell();render();
-  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("artist-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("artist-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("artist-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
 }
 boot();

@@ -33,3 +33,6 @@
 .leave-date {margin:0 4px 4px 0}
 .profile-portrait {width:100%;height:clamp(215px,48vw,350px);border-radius:20px}
 .profile-portrait img {object-fit:contain;object-position:center}
+
+.partner-code {padding:10px 12px;background:#fff7fa;border:1px solid var(--line);border-radius:12px}
+.partner-code code {color:var(--wine);font-size:.85rem;overflow-wrap:anywhere;user-select:all}
