@@ -6,16 +6,23 @@ const isImage=v=>typeof v==='string'&&v.length<=size&&/^data:image\/(?:jpeg|png|
 const sourceOk=v=>isImage(v)||typeof v==='string'&&/^https:\/\/[^\s"<>]+$/i.test(v);
 const esc=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;');
 const previews=(p,imgs)=>[
- p?`<img src="${esc(p)}" width="80" height="80" alt="Profile photo preview"><button type="button" class="btn" data-photo-remove="profile">Remove profile photo</button>`:'<small>No custom photo.</small>',
- imgs.length?imgs.map((x,i)=>`<div><img src="${esc(x)}" width="96" height="72" alt="Portfolio photo ${i+1}"><button type="button" class="btn" data-photo-remove="${i}" aria-label="Remove portfolio photo ${i+1}">Remove</button></div>`).join(''):'<small>No portfolio photos added.</small>'
+ p?renderTemplate("admin-partner-form-photos-previews", {
+  p_1: esc(p)
+ }):renderTemplate("admin-partner-form-photos-previews-2"),
+ imgs.length?imgs.map((x,i)=>renderTemplate("admin-partner-form-photos-previews-3", {
+  x_1: esc(x),
+  i_2: i+1,
+  i_3: i,
+  i_4: i+1
+ })).join(''):renderTemplate("admin-partner-form-photos-previews-4")
 ];
 function markup(a){
  const p=sourceOk(a?.profilePhoto)?a.profilePhoto:'',g=Array.isArray(a?.portfolioPhotos)?a.portfolioPhotos.filter(sourceOk).slice(0,limit):[];
  const [av,ga]=previews(p,g);
- return `<section class="card form" data-fya-photos><h2>Partner photos</h2><p>Choose a profile photo separately from up to six portfolio images. Photos are uploaded when you save the partner.</p>
- <label>Profile photo<input type="file" accept="image/jpeg,image/png,image/webp" data-photo-profile></label><div class="row" data-photo-avatar>${av}</div>
- <label>Portfolio images<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-photo-portfolio></label><div class="row" data-photo-gallery>${ga}</div>
- <small data-photo-status role="status" aria-live="polite"></small></section>`;
+ return renderTemplate("admin-partner-form-photos-markup", {
+  av_1: av,
+  ga_2: ga
+ });
 }
 async function compress(file,max){
  if(!allowed.includes(file.type)||file.size>12*1024*1024)throw Error('Choose a JPG, PNG or WebP image up to 12 MB.');
@@ -71,3 +78,4 @@ function data(root){
 }
 window.FYAPhotos=Object.freeze({markup,bind,data,isImage});
 })();
+

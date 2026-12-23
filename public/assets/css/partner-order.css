@@ -1,0 +1,28 @@
+/* partner-order.html: page-specific overrides. Reusable styles come from common.css. */
+
+.stack {display:grid;gap:18px}
+.grid {display:grid;gap:18px}
+.g2 {grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3 {grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4 {grid-template-columns:repeat(4,minmax(0,1fr))}
+.intro p {max-width:55ch}
+.intro {margin-bottom:25px}
+.section {margin-top:40px}
+.card {padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);box-shadow:var(--shadow);min-width:0}
+.panel {background:#fff7fa;border:1px solid var(--line);border-radius:14px;padding:14px}
+.form {display:grid;gap:14px}
+.form label {display:grid;gap:5px;font-weight:650;min-width:0}
+.form textarea {min-height:85px}
+.scroll {overflow:auto;max-width:100%}
+@media(max-width:920px) {
+  .g4 {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px) {
+  .g2, .g3 {grid-template-columns:1fr}
+  .card {padding:15px}
+}
+@media print {
+  .card {box-shadow:none}
+}
+.stack, .form {grid-template-columns:minmax(0,1fr)}
+.scroll, .stack>*, .form>* {min-width:0}

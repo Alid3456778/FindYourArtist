@@ -1,7 +1,83 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Partners | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="admin-partners"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Partners | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/admin-partners.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/admin-partners.js" defer></script></head>
+<body data-page="admin-partners"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<script type="text/html" id="admin-partners-historyitems"><li class="history-entry">
+  <div class="history-service"><strong>{{o_service_1}}</strong><small>{{o_id_2}} · {{content_3}}</small></div>
+ <div class="history-appointment">{{icon_calendar_4}}<div><span>{{o_date_5}}</span><small>{{o_time_6}}</small></div></div>
+ <div class="history-payment"><strong>{{o_total_7}}</strong><small>Booking total</small></div>
+  <div class="history-status">{{status_adminOrderStatus_o_status_8}}</div>
+ <a class="history-link" href="{{url_9}}" aria-label="Open order {{o_id_10}}">Open order <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a></li></script>
+
+<script type="text/html" id="admin-partners-body-item"><td role="cell"><span class="directory-mobile-label" aria-hidden="true">{{heading_1}}</span>{{content_2}}</td></script>
+
+<template id="admin-partners-body-item-2"><ul class="history-list">{{historyItems_items_isPartner_1}}</ul></template>
+
+<template id="admin-partners-body-item-3"><p class="history-empty">No {{itemName_1}} yet.</p></template>
+
+<script type="text/html" id="admin-partners-body"><tr class="directory-row" role="row"><th class="directory-name" scope="row" role="rowheader"><strong>{{name_1}}</strong></th>
+  {{content_2}}
+  <td role="cell" class="directory-history"><button class="history-toggle" type="button" data-history aria-expanded="false" aria-controls="{{id_3}}" aria-label="View {{itemName_4}} for {{name_5}} ({{label_6}})"><span data-toggle-copy>View {{itemName_7}}</span><span class="history-count" aria-hidden="true">{{items_length_8}}</span>{{chevron_9}}</button></td>
+  <td role="cell" class="directory-actions">{{actions_10}}</td></tr>
+  <tr class="directory-detail" role="row" hidden><td role="cell" colspan="{{heads_length_11}}">
+  <section id="{{id_12}}" class="history-panel" aria-labelledby="{{id_13}}-title">
+<header>
+  <h3 id="{{id_14}}-title">{{title_15}}<span> · {{name_16}}</span></h3><small>{{label_17}}</small></header>
+  {{content_18}}</section></td></tr></script>
+
+<script type="text/html" id="admin-partners-directory-item"><th role="columnheader" scope="col">{{h_1}}</th></script>
+
+<script type="text/html" id="admin-partners-directory-item-2"><tr role="row"><td role="cell" colspan="{{heads_length_1}}">No records to show.</td></tr></script>
+
+<script type="text/html" id="admin-partners-directory"><table class="directory-table" role="table" aria-label="{{content_1}}"><thead role="rowgroup"><tr role="row">{{content_2}}</tr></thead><tbody role="rowgroup">{{content_3}}</tbody></table></script>
+
+<template id="admin-partners-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Admin workspace</p>
+  <h1>Partners</h1>
+  <p class="muted">Manage artists, choose who appears on the homepage, and see completed-order earnings before fees.</p></div></template>
+
+<template id="admin-partners-pageview-item"><strong class="directory-money">{{partnerIncome_a_id_1}}</strong></template>
+
+<script type="text/html" id="admin-partners-pageview-item-2">
+<div class="row">{{content_1}}{{content_2}}<button type="button" class="btn {{a_featured_primary_3}}" data-action="{{featured_a_id_4}}" aria-pressed="{{a_featured_true_5}}" aria-label="Feature {{a_name_6}} on homepage">{{content_7}}</button></div></script>
+
+<template id="admin-partners-pageview"><section class="card">
+  <div class="row between">
+  <h2>Artist directory</h2><a class="btn primary" href="admin-partner-form.html">+ Add partner</a></div>
+{{content_1}}</section>
+<section class="card section">
+  <h2>Partner days off</h2>{{content_2}}</section></template>
+
+<template id="admin-partners-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="admin-partners-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="admin-partners-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

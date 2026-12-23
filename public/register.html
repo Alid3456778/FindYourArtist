@@ -1,7 +1,48 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Create account | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="register"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Create account | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/register.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/register.js" defer></script></head>
+<body data-page="register"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="register-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Find Your Artist</p>
+  <h1>Create an <em>account</em></h1>
+  <p class="muted">Register to book and manage your appointments.</p></div></template>
+
+<template id="register-pageview">
+<div class="card">
+  <form class="form" data-form="register"><label>Full name<input name="name" type="text" value="{{content_1}}" required autocomplete="name"></label><label>Email<input name="email" type="email" value="{{content_2}}" required autocomplete="email"></label><label>Phone<input name="phone" type="tel" value="{{content_3}}" required autocomplete="tel"></label><label>Password<input name="password" type="password" value="{{content_4}}" required minlength="10" autocomplete="new-password"></label>
+  <p class="muted">Use at least 10 characters.</p><button class="btn primary">Create account</button></form><hr class="divider">
+  <p class="auth-alt">Already registered? <a href="{{authLink_login_5}}">Sign in</a></p></div></template>
+
+<template id="register-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="register-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="register-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

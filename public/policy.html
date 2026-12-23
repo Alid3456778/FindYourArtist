@@ -1,7 +1,59 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Policies | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="policy"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Policies | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/policy.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/policy.js" defer></script></head>
+<body data-page="policy"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="policy-pageview-intro">
+<div class="intro">
+  <h1>Policies</h1>
+  <p class="muted">Information about availability, bookings, and payments.</p></div></template>
+
+<template id="policy-pageview">
+<div class="stack">
+ <section class="card form" id="cancellations">
+  <h2>Cancellation and refunds</h2>
+ <p>The cancellation window starts when your booking is <strong>confirmed</strong>, not when your appointment is scheduled. For customer cancellations, any refund is calculated on the amount you paid through Find Your Artist, not the unpaid balance.</p>
+ <dl class="refund-tiers">
+  <div><dt>Less than 48 hours after confirmation</dt><dd>100% refund</dd></div>
+  <div><dt>48 hours to less than 7 days after confirmation</dt><dd>50% refund</dd></div>
+  <div><dt>7 days or more after confirmation</dt><dd>No refund</dd></div></dl>
+ <p>Open <a href="bookings.html">My bookings</a>, select the booking, and choose <strong>Request cancellation</strong>. If you can’t cancel there, contact support using your booking details or receipt. An admin reviews every request, including those with no refund due. The booking stays confirmed until Razorpay accepts an applicable refund or an admin approves a no-refund cancellation.</p>
+ <p>If the artist or platform cancels, contact support. The customer-cancellation terms above do not apply to that case.</p></section>
+ <section class="card" id="privacy">
+  <h2>Privacy</h2>
+  <p>We use your account and service address to arrange your booking. If you send a message through our contact form, we use your name, email address and message to respond. After confirmation, your assigned artist can see your name and service address. Your phone number and email address are not shown to the artist.</p></section>
+ <section class="card" id="terms">
+  <h2>Terms and conditions</h2>
+  <p>Pay the 20% advance at checkout. Pay the remaining balance directly to your service partner after the appointment. Availability is confirmed when your advance is verified.</p></section></div></template>
+
+<template id="policy-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="policy-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="policy-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

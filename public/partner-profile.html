@@ -1,7 +1,90 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Partner profile | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="partner-profile"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Partner profile | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/partner-profile.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/partner-profile.js" defer></script></head>
+<body data-page="partner-profile"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="partner-profile-leavewidget"><section class="card form">
+  <h2>Time off</h2>
+  <p>Choose one or more full days. They block new bookings as soon as you save, with no admin approval. Existing bookings aren’t cancelled.</p>
+  <div id="leaveCalendar"></div>
+  <div class="row"><button type="button" class="btn primary" data-action="leave-save">Save days off</button></div></section></template>
+
+<script type="text/html" id="partner-profile-inmonth"><button type="button" class="chip" data-action="leave-day:{{key_1}}" aria-label="{{content_2}}" aria-pressed="{{selected_3}}" {{key_today_disabled_4}}>{{i_5}}</button></script>
+
+<template id="partner-profile-renderleavecalendar-item"><small>{{d_1}}</small></template>
+
+<template id="partner-profile-renderleavecalendar-item-2"><span></span></template>
+
+<template id="partner-profile-renderleavecalendar-item-3"><span class="tag leave-date">{{k_1}}</span></template>
+
+<template id="partner-profile-renderleavecalendar">
+<div class="row between">
+  <h3>{{content_1}}</h3>
+  <div class="row"><button type="button" class="btn " data-action="leave-prev">Previous month</button><button type="button" class="btn " data-action="leave-next">Next month</button></div></div>
+  <div class="day-grid">{{content_2}}{{content_3}}{{inMonth_4}}</div>
+  <p>{{chosen_length_5}} upcoming day(s) selected.</p>{{content_6}}</template>
+
+<template id="partner-profile-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Partner workspace</p>
+  <h1>My artist profile</h1>
+  <p class="muted">Your business profile, earnings and days off.</p></div></template>
+
+<template id="partner-profile-pageview-item"><p>{{slotText_w_1}}</p></template>
+
+<template id="partner-profile-pageview-item-2"><p>No slot hours configured.</p></template>
+
+<template id="partner-profile-pageview-item-3"><p>{{s_1}} · {{s_2}}</p></template>
+
+<template id="partner-profile-pageview-item-4"><p class="panel">{{r_text_1}}</p></template>
+
+<template id="partner-profile-pageview-item-5"><p>No reviews.</p></template>
+
+<template id="partner-profile-pageview">
+<div class="grid g2">
+  <section class="card">{{content_1}}<h2>{{a_name_2}}</h2>
+  <p>{{a_category_a_area_3}} · {{a_years_4}} years</p>
+  <p>{{a_bio_5}}</p>
+  <p><strong>Working days:</strong> {{content_6}}</p>{{content_7}}<h3>Portfolio</h3>
+  <div class="grid g2">{{portfolioImages_a_8}}</div></section>
+  <div class="stack">
+  <section class="card">
+  <h2>Total earnings</h2>
+  <p class="price">{{partnerIncome_a_id_9}}</p><small>Amounts collected on completed orders, less refunds and before fees. Not a payout balance.</small></section>
+  <section class="card">
+  <h2>Services</h2>{{content_10}}</section>
+  <section class="card">
+  <h2>Reviews</h2>{{content_11}}</section></div></div>
+  <div class="section">{{leaveWidget_12}}</div></template>
+
+<template id="partner-profile-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="partner-profile-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="partner-profile-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

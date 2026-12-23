@@ -1,7 +1,58 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Partner orders | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="partner-orders"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Partner orders | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/partner-orders.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/partner-orders.js" defer></script></head>
+<body data-page="partner-orders"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="partner-orders-bookingrows"><a href="partner-order.html?id={{encodeURIComponent_o_id_1}}">{{o_id_2}}</a></template>
+
+<template id="partner-orders-bookingrows-item"><br><small class="muted">{{o_customer_address_1}}</small></template>
+
+<template id="partner-orders-bookingrows-2"><strong>{{o_customer_name_1}}</strong>{{content_2}}</template>
+
+<template id="partner-orders-bookingrows-3">
+<div class="row">{{content_1}}{{content_2}}</div></template>
+
+<template id="partner-orders-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Partner workspace</p>
+  <h1>Partner orders</h1>
+  <p class="muted">Manage your appointments.</p></div></template>
+
+<template id="partner-orders-pageview-item"><button class="chip" data-action="partner-filter:{{s_1}}" aria-pressed="{{s_All_2}}">{{s_3}}</button></template>
+
+<template id="partner-orders-pageview">
+<div class="card stack">
+  <div class="row" id="partnerFilters">{{content_1}}</div>
+  <div id="partnerRows"></div></div></template>
+
+<template id="partner-orders-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="partner-orders-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="partner-orders-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

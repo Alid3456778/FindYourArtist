@@ -1,10 +1,107 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Book appointment | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><script src="/vendor/leaflet/leaflet.js" defer></script>
-<script src="assets/ui.js" defer></script></head>
-<body data-page="book"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Book appointment | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/book.css">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<script src="/vendor/leaflet/leaflet.js" defer></script>
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/shared/maps.js" defer></script>
+<script src="assets/js/book.js" defer></script></head>
+<body data-page="book"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="book-pinpanel">
+<div class="place-map" id="serviceMap" aria-label="Service address map"></div>
+  <p class="muted" id="pinLabel" aria-live="polite">{{content_1}}</p>
+  <div class="row"><button type="button" class="btn " data-action="geolocate">Use my location</button><button class="btn" id="serviceCenter" type="button" hidden>Use map center</button></div><details id="serviceFallback"><summary>Enter coordinates instead</summary>
+  <div class="grid g2"><label>Service latitude<input name="serviceLat" type="number" value="{{pinState_lat_2}}" step="any" min="-90" max="90"></label><label>Service longitude<input name="serviceLng" type="number" value="{{pinState_lng_3}}" step="any" min="-180" max="180"></label></div><button type="button" class="btn " data-action="service-coordinate">Use these coordinates</button></details></template>
+
+<template id="book-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Booking</p>
+  <h1>Booking unavailable</h1>
+  <p class="muted">This artist is not taking new bookings right now.</p></div></template>
+
+<template id="book-pageview-link"><a class="btn " href="artists.html">Browse other artists</a></template>
+
+<template id="book-pageview-intro-2">
+<div class="intro">
+  <p class="eyebrow">Booking</p>
+  <h1>Book your <em>appointment</em></h1>
+  <p class="muted">Choose one service, an address, and your appointment time.</p></div></template>
+
+<script type="text/html" id="book-pageview-item"><label class="panel"><span><input type="radio" name="bookingService" value="{{item_1}}" {{i_n_checked_2}}> {{item_3}}</span> <strong>{{item_4}}</strong></label></script>
+
+<template id="book-pageview">
+<div class="grid g2">
+  <div class="stack">
+  <section class="card row">{{content_1}}<div><strong>{{a_name_2}}</strong>
+  <p class="muted">{{a_category_3}} · {{a_area_4}}</p></div></section>
+  <section class="card form">
+  <h2>Service address</h2><label>House and street<input name="street" type="text" value="{{profile_address_5}}" id="street" required></label><label>PIN code<input name="pin" type="text" value="{{pinState_pin_6}}" id="pin" inputmode="numeric" maxlength="6" required></label><label>Contact phone<input name="bookingPhone" type="tel" value="{{profile_phone_7}}" id="bookingPhone" required autocomplete="tel"></label>{{pinPanel_8}}</section>
+  <section class="card form">
+  <fieldset class="form service-picker"><legend>Choose one service</legend>{{content_9}}</fieldset>{{content_10}}<div>
+  <h3>Select an appointment slot</h3>
+  <p class="muted" id="slotNote" role="status" hidden></p>
+  <div class="row" id="slotChoices"></div>
+  <p class="muted">Your appointment runs from the start to the end shown.</p></div></section></div>
+  <div class="stack">
+  <section class="card" id="paymentSummary"></section>
+  <p class="notice" id="checkoutError" role="alert" tabindex="-1" hidden></p>{{supportBlock_11}}</div></div></template>
+
+<template id="book-updatebook"><button type="button" disabled class="chip slot-taken">{{slotText_w_1}} · Booked</button></template>
+
+<template id="book-updatebook-2"><button type="button" class="chip" data-action="slot:{{w_i_1}}" aria-pressed="{{picked_w_i_2}}">{{slotText_w_3}}</button></template>
+
+<template id="book-updatebook-3"><p class="muted" role="status">{{empty_1}}</p>{{content_2}}</template>
+
+<script type="text/html" id="book-updatebook-4"><h2>Booking summary</h2>
+  <p><strong>{{content_1}}</strong></p>
+  <p class="panel">{{content_2}}</p>
+  <div class="moneyline"><span>Estimated total</span><strong>{{total_3}}</strong></div>
+  <div class="moneyline"><span>Advance (20%)</span><strong>{{advance_4}}</strong></div>
+  <div class="moneyline"><span>Balance after service</span><strong>{{total_advance_5}}</strong></div><hr class="divider"><button class="btn primary full" type="button" data-action="pay" {{t_service_checkoutPending_disabled_6}}>Pay advance →</button>{{checkoutPhase_brushLoader_checkoutPhase_7}}</script>
+
+<template id="book-initialloading">
+<div class="wrap">{{logo_1}}</div></template>
+
+<template id="book-initialloading-title">Find an <em>artist</em></template>
+
+<template id="book-initialloading-title-2">Artist <em>profile</em></template>
+
+<template id="book-initialloading-title-3">Book your <em>appointment</em></template>
+
+<template id="book-initialloading-intro">
+<div class="intro">
+  <h1>{{content_1}}</h1></div></template>
+
+<script type="text/html" id="book-initialloading-2">{{content_1}}<div class="grid g2">{{skeletonCards_page_artists_2}}</div></script>
+
+<template id="book-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="book-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="book-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
 
 <template id="booking-support">
   <!-- Uncomment the two support lines and replace both phone numbers.
@@ -17,4 +114,5 @@
     -->
   </aside>
 </template>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

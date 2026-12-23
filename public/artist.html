@@ -1,7 +1,84 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Artist profile | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="artist"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Artist profile | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/artist.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/artist.js" defer></script></head>
+<body data-page="artist"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="artist-artistportfolio-item"><p class="muted">No portfolio photos yet.</p></template>
+
+<template id="artist-artistportfolio-item-2"><button type="button" class="btn portfolio-more" data-action="portfolio-more" aria-expanded="false" aria-controls="artist-portfolio-grid"><span>View all</span>{{chevron_1}}</button></template>
+
+<template id="artist-artistportfolio"><section class="card section artist-portfolio" aria-label="Portfolio photos">
+  <p class="eyebrow">Portfolio photos</p>
+ <div class="grid g2 portfolio-grid" id="artist-portfolio-grid">{{content_1}}</div>
+ {{content_2}}</section></template>
+
+<template id="artist-pageview-item-item"><strong>{{s_1}}</strong></template>
+
+<template id="artist-pageview-item">
+<div class="panel row between">
+  <div><strong>{{s_1}}</strong></div>{{content_2}}</div></template>
+
+<template id="artist-pageview-item-2"><p><strong class="rating">{{repeat_r_rating_1}}</strong> {{r_text_2}} <small>· {{r_name_3}}</small></p></template>
+
+<template id="artist-pageview-item-3"><p class="muted">No reviews yet.</p></template>
+
+<template id="artist-pageview">
+<div class="grid g2">
+  <div>{{content_1}}{{artistPortfolio_a_2}}</div>
+  <div class="stack">
+  <div class="card">
+  <p class="eyebrow">{{a_category_3}} artist · {{a_area_4}}</p>
+  <h1>{{a_name_5}}</h1>
+  <p class="rating">★ {{a_rating_New_6}} ({{a_reviews_7}} reviews)</p>
+  <p class="muted">{{a_years_8}} years of experience. At-home appointments for special occasions.</p>{{content_9}}</div>
+  <div class="card">
+  <h2>Services</h2>{{content_10}}</div>
+  <div class="card">
+  <h2>Reviews</h2>{{content_11}}</div></div></div></template>
+
+<template id="artist-initialloading">
+<div class="wrap">{{logo_1}}</div></template>
+
+<template id="artist-initialloading-title">Find an <em>artist</em></template>
+
+<template id="artist-initialloading-title-2">Artist <em>profile</em></template>
+
+<template id="artist-initialloading-title-3">Book your <em>appointment</em></template>
+
+<template id="artist-initialloading-intro">
+<div class="intro">
+  <h1>{{content_1}}</h1></div></template>
+
+<script type="text/html" id="artist-initialloading-2">{{content_1}}<div class="grid g2">{{skeletonCards_page_artists_2}}</div></script>
+
+<template id="artist-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="artist-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="artist-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

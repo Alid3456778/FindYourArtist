@@ -1,7 +1,74 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Our artists | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="artists"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Our artists | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/artists.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/shared/maps.js" defer></script>
+<script src="assets/js/artists.js" defer></script></head>
+<body data-page="artists"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="artists-artistcard"><article class="card listing">{{artistPortrait_a_listing_portrait_1}}<div>
+  <div class="row between"><strong>{{a_name_2}}</strong></div>
+  <div class="rating">★ {{a_rating_New_3}} <small>({{a_reviews_4}} reviews)</small></div><small>{{a_category_5}} · {{a_area_6}}</small>{{canBook_a_status_Unavailable_7}}<div class="price">{{content_8}} <small>onwards</small></div>{{content_9}}</div></article></template>
+
+<template id="artists-categoryfiltericon"><img class="category-filter-icon" src="assets/images/category-icon-{{key_1}}.webp" width="24" height="24" alt="" loading="lazy" decoding="async"></template>
+
+<template id="artists-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Discover</p>
+  <h1>Find an <em>artist</em></h1>
+  <p class="muted">Browse Pune artists or use your location to see who can come to you.</p></div></template>
+
+<template id="artists-pageview-item"><button class="chip" data-category="{{c_1}}" aria-pressed="{{selectedCat_c_2}}">{{categoryFilterIcon_c_3}}<span>{{c_4}}</span></button></template>
+
+<template id="artists-pageview">
+<div class="card form"><label>Search artists or services<input name="query" type="search" value="{{q_get_q_1}}" id="searchArtists" placeholder="Try bridal makeup"></label>
+  <div class="row"><button type="button" class="btn primary" data-action="nearby">Find artists near you</button><button type="button" class="btn" id="browseAll" data-action="browse-all" hidden>Show all artists</button></div>
+  <p class="muted" id="nearbyStatus" role="status">Use your location where the appointment will take place.</p>
+  <div class="row" id="filters" aria-label="Categories">{{content_2}}</div></div>
+  <p class="section muted" id="resultCount" aria-live="polite"></p>
+  <div class="grid g2" id="artistList"></div></template>
+
+<template id="artists-initialloading">
+<div class="wrap">{{logo_1}}</div></template>
+
+<template id="artists-initialloading-title">Find an <em>artist</em></template>
+
+<template id="artists-initialloading-title-2">Artist <em>profile</em></template>
+
+<template id="artists-initialloading-title-3">Book your <em>appointment</em></template>
+
+<template id="artists-initialloading-intro">
+<div class="intro">
+  <h1>{{content_1}}</h1></div></template>
+
+<script type="text/html" id="artists-initialloading-2">{{content_1}}<div class="grid g2">{{skeletonCards_page_artists_2}}</div></script>
+
+<template id="artists-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="artists-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="artists-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

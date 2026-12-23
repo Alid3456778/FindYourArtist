@@ -1,8 +1,108 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Partner setup | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><script src="/vendor/leaflet/leaflet.js" defer></script>
-<script src="assets/photos.js" defer></script><script src="assets/ui.js" defer></script></head>
-<body data-page="admin-partner-form"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Partner setup | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/admin-partner-form.css">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<script src="/vendor/leaflet/leaflet.js" defer></script>
+<script src="assets/photos.js" defer></script>
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/shared/maps.js" defer></script>
+<script src="assets/js/admin-partner-form.js" defer></script></head>
+<body data-page="admin-partner-form"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="admin-partner-form-partnermappanel">
+<div class="place-map" id="partnerMap" aria-label="Partner base location map"></div>
+  <p class="muted" id="partnerPinLabel" aria-live="polite">Select the partner base on the map or enter latitude and longitude.</p>
+  <div class="row"><button class="btn" id="partnerCenter" type="button" hidden>Use map center</button></div></template>
+
+<template id="admin-partner-form-servicefields">
+<div class="service-row panel form">
+  <div class="grid g2"><label>Service name<input name="svc" type="text" value="{{s_1}}" required></label><label>Price (₹)<input name="price" type="number" value="{{s_2}}" min="0.01" step="0.01" required></label></div>
+  <div><button type="button" class="btn " data-action="drop-service">Remove service</button></div></div></template>
+
+<script type="text/html" id="admin-partner-form-opts"><option value="{{v_1}}" {{v_selected_selected_2}}>{{v_3}}</option></script>
+
+<script type="text/html" id="admin-partner-form-slotclockfields"><fieldset class="slot-clock"><legend>{{label_1}}</legend>
+  <div class="slot-clock-parts">
+  <label>Hour<select name="{{name_2}}Hour" required><option value="">–</option>{{content_3}}</select></label>
+  <label>Minute<select name="{{name_4}}Minute" required><option value="">–</option>{{content_5}}</select></label>
+  <label>AM/PM<select name="{{name_6}}Meridiem" required><option value="">–</option>{{content_7}}</select></label>
+ </div></fieldset></script>
+
+<template id="admin-partner-form-slotfields">
+<div class="slot-row panel form"><input type="hidden" name="slotId" value="{{w_id_1}}">{{content_2}}<div class="grid g2">{{content_3}}{{content_4}}<label>Slot surcharge (₹, optional)<input name="slotSurcharge" type="number" value="{{w_surcharge_5}}" min="0" step="0.01"></label></div>
+  <div><button type="button" class="btn " data-action="drop-slot">Remove slot</button></div></div></template>
+
+<template id="admin-partner-form-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Admin workspace</p>
+  <h1>{{content_1}}</h1>
+  <p class="muted">Set the partner’s details, working days, services and slots in one place.</p></div></template>
+
+<script type="text/html" id="admin-partner-form-pageview-item"><label class="chip"><input type="checkbox" name="day" value="{{d_1}}" {{content_2}}>{{d_3}}</label></script>
+
+<template id="admin-partner-form-pageview"><form class="form" data-form="partner" data-id="{{a_id_1}}">
+  <section class="card form">
+  <h2>1. Partner details</h2>
+  <div class="grid g2"><label>Name<input name="name" type="text" value="{{a_name_2}}" required></label><label>Email<input name="email" type="email" value="{{a_email_3}}" required></label><label>Phone<input name="phone" type="tel" value="{{a_phone_4}}" required></label>{{content_5}}{{content_6}}<label>Base area<input name="area" type="text" value="{{a_area_7}}" required></label><label>Base latitude<input name="lat" type="number" value="{{a_lat_8}}" required step="any" min="-90" max="90"></label><label>Base longitude<input name="lng" type="number" value="{{a_lng_9}}" required step="any" min="-180" max="180"></label><label>Service radius (km)<input name="radius" type="number" value="{{a_radius_10}}" min="1" required></label><label>Experience (years)<input name="years" type="number" value="{{a_years_11}}" min="0" required></label></div>{{partnerMapPanel_12}}<label>Short biography<textarea name="bio" maxlength="300">{{a_bio_13}}</textarea></label></section>{{window_FYAPhotos_markup_a_14}}<section class="card form">
+  <h2>2. Working days</h2>
+  <p class="muted">Uncheck every day to pause new bookings without banning the partner. Existing bookings stay in place.</p>
+  <div class="row" aria-label="Working days">{{content_15}}</div></section>
+  <section class="card form">
+  <div class="row between">
+  <h2>3. Services</h2><button type="button" class="btn " data-action="add-service">+ Add service</button></div>
+  <div id="serviceRows" class="stack">{{content_16}}</div></section>
+  <section class="card form" id="partner-slots">
+  <div class="row between">
+  <h2>4. Appointment slots</h2><button type="button" class="btn " data-action="add-slot">+ Add slot</button></div>
+  <p class="muted">Customers book the whole start-to-end slot. Slots repeat on checked working days. A time-of-day label is optional.</p>
+  <div id="inlineSlots" class="stack">{{content_17}}</div>
+  <p id="inlineSlotError" class="notice" tabindex="-1" role="alert" hidden></p></section>
+  <div class="row"><button class="btn primary">Save partner</button><a class="btn " href="admin-partners.html">Back to partners</a></div></form></template>
+
+<template id="admin-partner-form-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="admin-partner-form-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="admin-partner-form-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+
+<template id="admin-partner-form-photos-previews"><img src="{{p_1}}" width="80" height="80" alt="Profile photo preview"><button type="button" class="btn" data-photo-remove="profile">Remove profile photo</button></template>
+
+<template id="admin-partner-form-photos-previews-2"><small>No custom photo.</small></template>
+
+<script type="text/html" id="admin-partner-form-photos-previews-3">
+<div><img src="{{x_1}}" width="96" height="72" alt="Portfolio photo {{i_2}}"><button type="button" class="btn" data-photo-remove="{{i_3}}" aria-label="Remove portfolio photo {{i_4}}">Remove</button></div></script>
+
+<template id="admin-partner-form-photos-previews-4"><small>No portfolio photos added.</small></template>
+
+<template id="admin-partner-form-photos-markup"><section class="card form" data-fya-photos>
+  <h2>Partner photos</h2>
+  <p>Choose a profile photo separately from up to six portfolio images. Photos are uploaded when you save the partner.</p>
+ <label>Profile photo<input type="file" accept="image/jpeg,image/png,image/webp" data-photo-profile></label>
+  <div class="row" data-photo-avatar>{{av_1}}</div>
+ <label>Portfolio images<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-photo-portfolio></label>
+  <div class="row" data-photo-gallery>{{ga_2}}</div>
+ <small data-photo-status role="status" aria-live="polite"></small></section></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

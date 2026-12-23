@@ -1,0 +1,140 @@
+'use strict';
+/* admin-orders.html: page-specific rendering, actions and state. */
+const bookingRows=(items=orders,context='admin')=>items.map(o=>[context==='partner'?renderTemplate("admin-orders-bookingrows", {
+  encodeURIComponent_o_id_1: encodeURIComponent(o.id),
+  o_id_2: esc(o.id)
+ }):esc(o.id),context==='partner'?(o.customer?.name?renderTemplate("admin-orders-bookingrows-2", {
+  o_customer_name_1: esc(o.customer.name),
+  content_2: o.customer.address?renderTemplate("admin-orders-bookingrows-item", {
+  o_customer_address_1: esc(o.customer.address)
+ }):''
+ }):'Hidden until confirmed'):esc(o.name),esc(o.service),esc(o.date+' · '+o.time),money(o.total),...(context==='admin'?[money(advancePaid(o)),money(balanceRemaining(o))]:[]),status(context==='admin'?adminOrderStatus(o.status):o.status),...(context==='admin'?[renderTemplate("admin-orders-bookingrows-3", {
+  content_1: action('Details','order:'+o.id),
+  content_2: o.status==='Completed'&&!o.balance?action('Record balance','balance:'+o.id):''
+ })]:[])]);
+const pageView=()=>renderTemplate("admin-orders-pageview-intro")+renderTemplate("admin-orders-pageview", {
+  content_1: select('Status','orderStatus',['All',...adminStatuses],'All'),
+  content_2: esc('')
+ });
+function renderAdminOrders(){const k=$('[name=orderStatus]',main).value, s=$('[name=orderQuery]',main).value.trim().toLowerCase();$('#adminRows').innerHTML=table(adminOrderHeads,bookingRows(orders.filter(o=>(k==='All'||adminOrderStatus(o.status)===k)&&[o.id,o.name,o.service].join(' ').toLowerCase().includes(s))));}
+const staffDateTime=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
+function refundReview(o){
+ const requestedAt=o.cancelRequestedAt||o.cancelledAt;
+ const confirmed=new Date(o.confirmedAt||0),cancelled=new Date(requestedAt||0),hours=(+cancelled-+confirmed)/3600000;
+ const max=Math.max(0,advancePaid(o)-(o.refundAmount||0));
+ const isTimed=o.cancelReason==='Customer cancelled'&&o.confirmedAt&&requestedAt&&Number.isFinite(hours)&&hours>=0;
+ const share=isTimed?(hours<48?100:hours<168?50:0):null;
+ const suggestion=share===null?null:Math.max(0,Math.floor(Math.round(advancePaid(o)*100)*share/100)/100-(o.refundAmount||0));
+ if(o.status==='Confirmed'&&o.cancelRequested&&share===0)return renderTemplate("admin-orders-refundreview", {
+  content_1: action('Approve cancellation without refund','approve-cancellation:'+o.id)
+ });
+ if(o.refundStatus==='Requested')return renderTemplate("admin-orders-refundreview-2", {
+  content_1: action('Retry this refund','retry-refund:'+o.id)
+ });
+ const hint=share===null?'Review the cancellation before entering a refund amount.':share===0?'The customer-cancellation policy gives no refund for this window.':`The policy calls for ${share}% of the advance. Review the suggested amount before issuing it.`;
+ return (o.confirmedAt||o.cancelledAt?renderTemplate("admin-orders-refundreview-3", {
+  content_1: o.confirmedAt?'Confirmed: '+esc(staffDateTime.format(confirmed))+' IST':'',
+  content_2: o.cancelledAt?renderTemplate("admin-orders-refundreview-item")+esc(staffDateTime.format(cancelled))+' IST':''
+ }):'')+
+  (max>0&&(!o.refundStatus||o.refundStatus==='review')?renderTemplate("admin-orders-refundreview-4", {
+  o_id_1: esc(o.id),
+  hint_2: hint,
+  content_3: field('Refund amount (₹)','refundAmount','number',suggestion>0?suggestion:'',`required min="0.01" max="${max}" step="0.01"`)
+ }):'');
+}
+function showOrder(id){
+ const o=orders.find(x=>x.id===bookingId(id));if(!o)return;const p=$('#orderPanel');if(!p){location.href='admin-orders.html?id='+encodeURIComponent(o.id);return}
+ const customer=personFor(o),partner=artistBy(o.artist);p.hidden=false;
+ p.innerHTML=renderTemplate("admin-orders-showorder", {
+  o_id_1: esc(o.id),
+  o_service_2: esc(o.service),
+  status_adminOrderStatus_o_status_3: status(adminOrderStatus(o.status)),
+  content_4: o.status==='Confirmed'&&o.cancelRequested?renderTemplate("admin-orders-showorder-item"):'',
+  content_5: o.requiresAdminReview?renderTemplate("admin-orders-showorder-item-2"):'',
+  customer_name_o_name_6: esc(customer.name||o.name),
+  content_7: esc(customer.phone||'Not on record'),
+  content_8: esc(customer.email||'Not on record'),
+  content_9: esc(customer.address||'Address not recorded'),
+  partner_name_10: esc(partner.name),
+  content_11: esc(partner.phone||'Not on record'),
+  content_12: esc(partner.email||'Not on record'),
+  partner_category_partner_area_13: esc(partner.category+' · '+partner.area),
+  o_service_14: esc(o.service),
+  o_dateKey_o_date_15: esc(o.dateKey||o.date),
+  o_time_16: esc(o.time),
+  o_paymentStatus_Pending_17: esc(o.paymentStatus||'Pending'),
+  o_total_18: money(o.total),
+  advancePaid_o_19: money(advancePaid(o)),
+  balanceRemaining_o_20: money(balanceRemaining(o)),
+  content_21: o.refundAmount!=null?renderTemplate("admin-orders-showorder-item-3", {
+  o_refundAmount_1: money(o.refundAmount)
+ }):'',
+  content_22: o.refundStatus?renderTemplate("admin-orders-showorder-item-4", {
+  content_1: esc(o.refundStatus==='Pending'?'Processing':o.refundStatus)
+ }):'',
+  refundReview_o_23: refundReview(o)
+ });
+ p.scrollIntoView({block:'nearest'});
+}
+async function perform(e){
+ const b=e.target.closest('[data-action]');
+ if(!b)return;
+ const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
+ if(act==='order'){showOrder(val);return;}
+ if(act==='approve-cancellation'&&o?.cancelRequested&&confirm('Approve this cancellation without issuing a refund?')){await api('/bookings/'+encodeURIComponent(val)+'/approve-cancellation','POST',{});await reloadState('Cancellation approved.');return;}
+ if(act==='retry-refund'&&o?.refundStatus==='Requested'&&confirm('Retry the same refund request?')){await api('/bookings/'+encodeURIComponent(val)+'/refund','POST',{reason:'Retry recorded refund'});await reloadState('Refund checked.');return;}
+ if(act==='balance'&&o&&confirm('Record that the remaining balance was paid directly to the partner?')){await api('/bookings/'+encodeURIComponent(val)+'/balance','POST');await reloadState('Balance payment recorded.');return;}
+}
+async function submit(f){
+ const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
+ if(f.dataset.form==='refund'){
+  const amount=Number(v('refundAmount')),amountPaise=Math.round(amount*100);
+  if(!Number.isSafeInteger(amountPaise)||amountPaise<1)throw Error('Enter a valid refund amount.');
+  if(confirm('Issue a '+money(amount)+' refund through Razorpay?')){await api('/bookings/'+encodeURIComponent(f.dataset.id)+'/refund','POST',{reason:v('reason'),amountPaise});await reloadState('Refund requested.');}
+  return;
+ }
+}
+main.addEventListener('change',e=>{
+const name=e.target.name;
+if(page==='admin-orders'&&name==='orderStatus')renderAdminOrders();
+});
+main.addEventListener('input',e=>{if(e.target.name==='orderQuery')renderAdminOrders();});
+
+function render(){
+ main.innerHTML=pageView();
+ renderAdminOrders();
+}
+async function reloadState(msg){
+ const activeId=$('#orderPanel h2')?.textContent.split(' · ')[0];
+ await refresh();render();if(activeId)showOrder(activeId);if(msg)toast(msg);
+}
+
+main.addEventListener('click',e=>{
+ const preview=e.target.closest('[data-preview-photo]');
+ if(preview){showPhoto(preview);return;}
+ perform(e).catch(err=>toast(err.message));
+});
+$('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
+main.addEventListener('submit',async e=>{
+ const f=e.target;if(!f.dataset.form)return;e.preventDefault();
+ const b=f.querySelector('button[type=submit],button:not([type])');if(b)b.disabled=true;
+ try{await submit(f);}catch(err){toast(err.message);}finally{if(b)b.disabled=false;}
+});
+
+async function boot(){
+
+ try{
+  
+  await refresh();
+  main.removeAttribute('aria-busy');
+  if(me&&['login','register'].includes(page)){location.replace(postAuthRoute());return;}
+  const restricted=isInternal||['account','book','booking','bookings'].includes(page);
+  if(restricted&&!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
+  if((isInternal&&me?.role!==role)||(!isInternal&&restricted&&me?.role!=='customer')){renderShell();main.innerHTML=renderTemplate("admin-orders-boot-intro");return;}
+  renderShell();render();
+  if(['index','policy','about'].includes(page)&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  if(q.get('id'))showOrder(bookingId(q.get('id')));
+ }catch(error){main.removeAttribute('aria-busy');renderShell();if(page==='contact'){main.innerHTML=renderTemplate("admin-orders-boot-intro-2")+contactChannels();return;}main.innerHTML=renderTemplate("admin-orders-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+}
+boot();

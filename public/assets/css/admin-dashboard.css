@@ -1,0 +1,66 @@
+/* admin-dashboard.html: page-specific overrides. Reusable styles come from common.css. */
+
+.stack {display:grid;gap:18px}
+.grid {display:grid;gap:18px}
+.g2 {grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3 {grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4 {grid-template-columns:repeat(4,minmax(0,1fr))}
+.intro p {max-width:55ch}
+.intro {margin-bottom:25px}
+.section {margin-top:40px}
+.card {padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);box-shadow:var(--shadow);min-width:0}
+.panel {background:#fff7fa;border:1px solid var(--line);border-radius:14px;padding:14px}
+.form {display:grid;gap:14px}
+.form label {display:grid;gap:5px;font-weight:650;min-width:0}
+.form textarea {min-height:85px}
+.kpi strong {font-size:1.7rem;display:block}
+.kpi:nth-child(2) {background:#f9edf7}
+.kpi:nth-child(3) {background:#fff1e8}
+.kpi:nth-child(4) {background:#edf7ef}
+.scroll {overflow:auto;max-width:100%}
+@media(max-width:920px) {
+  .g4 {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px) {
+  .g2, .g3 {grid-template-columns:1fr}
+  .card {padding:15px}
+}
+@media print {
+  .card {box-shadow:none}
+}
+.stack, .form {grid-template-columns:minmax(0,1fr)}
+.scroll, .stack>*, .form>* {min-width:0}
+.metric-switch input {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dashboard-counts {gap:12px}
+.dashboard-counts .kpi {background:var(--white);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.dashboard-counts .kpi small {font-weight:650;font-size:.88rem}
+.dashboard-counts .kpi strong {font-size:1.28rem}
+.dashboard-financials {margin-top:25px}
+.dashboard-financials h2 {font:750 1.2rem/1.2 system-ui,sans-serif;letter-spacing:-.015em;margin:0 0 10px}
+.dashboard-metrics {align-items:stretch;gap:12px}
+.metric-card {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:12px 14px;align-items:start;background:linear-gradient(155deg,#fff 65%,#fff7fa)}
+.metric-card header {display:flex;align-items:center;gap:10px}
+.metric-card h3 {font-size:.95rem;margin:0}
+.metric-icon {display:grid;place-items:center;flex:none;width:35px;height:35px;border-radius:11px;background:#fae6ef;color:#90234e}
+.metric-result {grid-column:1/-1;display:grid;gap:1px;min-width:0;overflow-wrap:anywhere}
+.metric-result strong {font-size:clamp(1.7rem,3.6vw,2.4rem);font-weight:790;line-height:1.1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.metric-result span {font-size:.8rem}
+.metric-switch {grid-column:2;grid-row:1;min-width:0;display:inline-grid;grid-template-columns:repeat(2,1fr);gap:2px;padding:3px;margin:0;border:1px solid #ead9e2;border-radius:11px;background:#f8edf2}
+.metric-switch label {cursor:pointer;position:relative}
+.metric-switch span {display:grid;place-items:center;padding:0 9px;min-height:36px;border-radius:8px;color:#624b57;font-size:.81rem;font-weight:650;white-space:nowrap}
+.metric-switch input:checked+span {background:#fff;color:#892047;box-shadow:0 0 0 1px #ebd8e1,0 1px 4px #47182b20;font-weight:750}
+.metric-switch input:focus-visible+span {outline:2px solid #752145;outline-offset:1px}
+.metric-month {grid-column:1/-1;width:min(100%,232px)}
+.metric-month label {display:grid;gap:4px;font-size:.8rem;font-weight:700;color:#573f4b}
+.metric-month input[type=month] {min-height:40px;padding:7px 10px}
+@media(max-width:1170px) and (min-width:651px) {
+  .metric-card {grid-template-rows:auto 1fr auto auto;grid-template-columns:minmax(0,1fr)}
+  .metric-switch {grid-column:1;grid-row:auto;justify-self:start}
+}
+@media(max-width:650px) {
+  .dashboard-counts {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:400px) {
+  .metric-card {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto auto}
+  .metric-switch {grid-column:1;grid-row:auto;justify-self:start}
+}

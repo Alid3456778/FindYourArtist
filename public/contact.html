@@ -1,7 +1,61 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Contact | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="contact"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Contact | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/contact.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/contact.js" defer></script></head>
+<body data-page="contact"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="contact-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Contact Find Your Artist</p>
+  <h1>Let’s <em>talk.</em></h1>
+  <p class="muted">Questions about a booking, a service or joining as an artist? Send us a message.</p></div></template>
+
+<template id="contact-pageview">
+ <div class="contact-layout">
+  <section class="card contact-form">
+  <h2>Send a message</h2>
+ <form class="form" data-form="contact" action="/api/contact" method="post">
+   <label>Your name<input name="name" type="text" value="{{profile_name_1}}" required minlength="2" maxlength="100" autocomplete="name"></label>
+   <label>Email address<input name="email" type="email" value="{{profile_email_2}}" required maxlength="254" autocomplete="email"></label>
+   <label>Message<textarea name="message" rows="6" required minlength="10" maxlength="3000" aria-describedby="contact-message-tip"></textarea></label>
+   <small id="contact-message-tip">For booking questions, include your booking reference. Don’t include passwords or payment details.</small>
+   <label class="contact-trap" aria-hidden="true">Leave blank<input name="website" tabindex="-1" autocomplete="off" maxlength="200"></label>
+   <div><button class="btn primary" type="submit">{{icon_email_3}} Send message</button></div>
+   <p class="contact-result" role="status" tabindex="-1" hidden></p>
+ </form></section>
+ <aside class="card contact-aside">
+  <p class="eyebrow">Find Your Artist</p>
+  <h2>Get in touch</h2>
+  <p>Prefer to call or email directly? You can also find us on Instagram.</p>{{contactChannels_4}}<hr class="divider"><a href="bookings.html">My bookings →</a></aside>
+ </div></template>
+
+<template id="contact-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="contact-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="contact-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

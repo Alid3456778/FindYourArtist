@@ -1,7 +1,61 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Order details | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="partner-order"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Order details | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/partner-order.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/partner-order.js" defer></script></head>
+<body data-page="partner-order"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="partner-order-form"><form class="form panel" data-form="complete-order" data-id="{{o_id_1}}">
+ <label class="row"><span><input type="checkbox" name="balanceReceived" value="yes" required> I confirm I completed the appointment and received the remaining balance.</span></label>
+ <div><button class="btn primary">Mark completed</button></div></form></template>
+
+<template id="partner-order-pageview-intro">
+<div class="intro">
+  <h1>{{Order_esc_o_id_1}}</h1>
+  <p class="muted">Partner order detail</p></div></template>
+
+<template id="partner-order-pageview-item"><p>{{o_name_1}} · {{personFor_o_address_2}}</p></template>
+
+<template id="partner-order-pageview-item-2"><p class="notice">The customer has requested cancellation. An admin is reviewing the request.</p></template>
+
+<template id="partner-order-pageview-item-3"><p class="muted">Mark the appointment complete after the appointment day has ended and the balance is paid.</p></template>
+
+<template id="partner-order-pageview">
+<div class="card stack">
+  <div class="row between">
+  <h2>{{o_service_1}}</h2>{{status_o_status_2}}</div>
+ <p>{{o_date_o_time_3}}</p>{{content_4}}
+ <p>Balance to collect: <strong>{{balanceRemaining_o_5}}</strong></p>
+ {{content_6}}
+ {{content_7}}{{form_8}}
+ <div><a class="btn " href="partner-orders.html">Back to orders</a></div></div></template>
+
+<template id="partner-order-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="partner-order-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="partner-order-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

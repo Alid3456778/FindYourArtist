@@ -1,7 +1,84 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Admin dashboard | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="admin-dashboard"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8fb">
+<title>Admin dashboard | Find Your Artist</title>
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/admin-dashboard.css">
+<script src="assets/shared/common.js" defer></script>
+<script src="assets/shared/footer.js" defer></script>
+<script src="assets/js/admin-dashboard.js" defer></script></head>
+<body data-page="admin-dashboard"><a href="#main" class="skip">Skip to content</a>
+<header id="header"></header>
+<div id="layout">
+<main id="main" tabindex="-1">
+<!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+<template id="admin-dashboard-bookingrows"><a href="partner-order.html?id={{encodeURIComponent_o_id_1}}">{{o_id_2}}</a></template>
+
+<template id="admin-dashboard-bookingrows-item"><br><small class="muted">{{o_customer_address_1}}</small></template>
+
+<template id="admin-dashboard-bookingrows-2"><strong>{{o_customer_name_1}}</strong>{{content_2}}</template>
+
+<template id="admin-dashboard-bookingrows-3">
+<div class="row">{{content_1}}{{content_2}}</div></template>
+
+<script type="text/html" id="admin-dashboard-metriccard-item"><label><input type="radio" name="scope-{{key_1}}" value="{{v_2}}" {{m_scope_v_checked_3}}><span>{{copy_4}}</span></label></script>
+
+<script type="text/html" id="admin-dashboard-metriccard"><section class="card metric-card" aria-labelledby="metric-title-{{key_1}}">
+  <header><span class="metric-icon">{{content_2}}</span>
+  <h3 id="metric-title-{{key_3}}">{{label_4}}</h3></header>
+  <div class="metric-result" aria-live="polite" aria-atomic="true"><strong id="metric-{{key_5}}">{{metricValue_key_m_6}}</strong><span class="muted" id="metric-period-{{key_7}}">{{periodLabel_m_8}}</span></div>
+  <fieldset class="metric-switch"><legend class="sr-only">{{label_9}} period</legend>
+   {{content_10}}
+  </fieldset>
+  <div class="metric-month" id="metric-month-{{key_11}}" {{m_scope_total_hidden_12}}>{{content_13}}</div></section></script>
+
+<template id="admin-dashboard-pageview-intro">
+<div class="intro">
+  <p class="eyebrow">Admin workspace</p>
+  <h1>Admin dashboard</h1>
+  <p class="muted">A quick look at activity across the marketplace. Monthly figures use appointment month.</p></div></template>
+
+<template id="admin-dashboard-pageview-item"><p>{{a_name_1}} <span class="rating">★ {{a_rating_New_2}}</span></p></template>
+
+<template id="admin-dashboard-pageview-item-2"><p>{{content_1}}</p></template>
+
+<template id="admin-dashboard-pageview-item-3"><p class="muted">No recent changes.</p></template>
+
+<template id="admin-dashboard-pageview">
+<div class="grid g2 dashboard-counts">
+  <div class="card kpi"><small>Appointments today</small><strong>{{content_1}}</strong></div>
+  <div class="card kpi"><small>Active partners</small><strong>{{artists_filter_canBook_length_2}}</strong></div></div>
+<section class="dashboard-financials" aria-labelledby="financial-title">
+  <h2 id="financial-title">Booking totals</h2>
+  <div class="grid g2 dashboard-metrics">{{metricCard_advance_Confirmed_advance_3}}{{metricCard_completed_Completed_value_4}}</div></section>
+<div class="card section">
+  <div class="row between">
+  <h2>Recent bookings</h2><a class="btn " href="admin-orders.html">All orders</a></div>{{content_5}}</div>
+<div class="grid g2 section">
+  <div class="card">
+  <h2>Top partners</h2>{{content_6}}</div>
+  <div class="card">
+  <h2>Recent admin changes</h2>{{content_7}}</div></div></template>
+
+<template id="admin-dashboard-boot-intro">
+<div class="intro">
+  <h1>Access denied</h1>
+  <p class="muted">This page is not available for your account.</p></div></template>
+
+<template id="admin-dashboard-boot-intro-2">
+<div class="intro">
+  <h1>Contact us</h1>
+  <p class="muted">The message form is temporarily unavailable.</p></div></template>
+
+<template id="admin-dashboard-boot-intro-3">
+<div class="intro">
+  <h1>Temporarily unavailable</h1>
+  <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+</main></div>
+<footer id="footer"></footer>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>

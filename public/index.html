@@ -1,7 +1,226 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8fb"><title>Home | Find Your Artist</title><link rel="icon" href="assets/logo.webp" type="image/webp"><link rel="preload" as="image" href="assets/images/hero.webp" fetchpriority="high"><link rel="stylesheet" href="assets/ui.css">
-<script src="assets/ui.js" defer></script></head>
-<body data-page="index"><a href="#main" class="skip">Skip to content</a><header id="header"></header>
-<div id="layout"><main id="main" tabindex="-1"></main></div><footer id="footer"></footer>
-<div id="toast" class="toast" role="status" hidden></div><noscript><p>Enable JavaScript to use this website.</p></noscript></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fff8fb" />
+    <title>Home | Find Your Artist</title>
+    <link rel="icon" href="assets/logo.webp" type="image/webp" />
+    <link
+      rel="preload"
+      as="image"
+      href="assets/images/hero.webp"
+      fetchpriority="high"
+    />
+    <link rel="stylesheet" href="assets/css/common.css" />
+    <link rel="stylesheet" href="assets/css/index.css" />
+    <script src="assets/shared/common.js" defer></script>
+    <script src="assets/shared/footer.js" defer></script>
+    <script src="assets/js/index.js" defer></script>
+  </head>
+  <body data-page="index">
+    <a href="#main" class="skip">Skip to content</a>
+    <header id="header"></header>
+    <div id="layout">
+      <main id="main" tabindex="-1">
+        <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
+        <template id="index-artistcard"
+          ><article class="card listing">
+            {{artistPortrait_a_listing_portrait_1}}
+            <div>
+              <div class="row between"><strong>{{a_name_2}}</strong></div>
+              <div class="rating">
+                ★ {{a_rating_New_3}} <small>({{a_reviews_4}} reviews)</small>
+              </div>
+              <small>{{a_category_5}} · {{a_area_6}}</small
+              >{{canBook_a_status_Unavailable_7}}
+              <div class="price">{{content_8}} <small>onwards</small></div>
+              {{content_9}}
+            </div>
+          </article></template
+        >
+
+        <template id="index-categorytile"
+          ><a class="card tile category-text-tile" href="{{url_1}}">
+            <div class="inside row between">
+              <strong>{{name_2}}</strong><span aria-hidden="true">→</span>
+            </div></a
+          ></template
+        >
+
+        <script type="text/html" id="index-categorytile-2">
+          <a
+            class="card tile category-original"
+            href="{{url_1}}"
+            aria-label="Browse {{name_2}} artists"
+            ><img
+              src="assets/images/category-{{key_3}}.webp"
+              srcset="assets/images/category-{{key_4}}-400.webp 400w, assets/images/category-{{key_5}}.webp {{width_6}}w"
+              sizes="(max-width: 880px) 47vw, 24vw"
+              width="{{width_7}}"
+              height="{{height_8}}"
+              alt=""
+              loading="lazy"
+              decoding="async"
+          /></a>
+        </script>
+
+        <template id="index-pageview-item"
+          ><section class="section" aria-labelledby="featured-artists-title">
+            <div class="row between">
+              <h2 id="featured-artists-title">Featured <em>artists</em></h2>
+              <a href="artists.html">View all →</a>
+            </div>
+            <div class="grid g2">{{content_1}}</div>
+          </section></template
+        >
+
+        <script type="text/html" id="index-pageview">
+          <section class="hero">
+            {{content_1}}
+            <div class="hero-copy">
+              <p class="eyebrow">At-home beauty services</p>
+              <h1>Your artist.<br />Your <em>style.</em></h1>
+              <p>
+                Find makeup, mehndi, nail and hair artists for the moments that
+                matter.
+              </p>
+              <form class="search" action="artists.html">
+                <input
+                  aria-label="Search artists or services"
+                  name="q"
+                  placeholder="Search makeup, mehndi, nails or hair"
+                /><button class="btn primary">Search</button>
+              </form>
+              <div class="row trust">
+                <span>{{icon_pin_2}} At-home service</span
+                ><span>{{icon_calendar_3}} Choose your time</span
+                ><span>{{icon_shield_4}} 20% advance</span>
+              </div>
+            </div>
+          </section>
+          <section class="section">
+            <div class="row between">
+              <h2>Explore <em>services</em></h2>
+              <a href="artists.html">See all artists →</a>
+            </div>
+            <div class="grid g4 category-grid">
+              {{listedCategories_map_categoryTile_join_5}}
+            </div>
+          </section>
+          {{content_6}}
+          <section class="section fya-how" aria-labelledby="fya-how-title">
+            <div class="fya-how-copy">
+              <h2 id="fya-how-title">How It Works</h2>
+              <ol class="fya-how-steps">
+                <li>
+                  <span class="fya-how-icon" aria-hidden="true"
+                    ><svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                    >
+                      <circle cx="10.5" cy="10.5" r="6.5" />
+                      <path d="m16 16 5 5" /></svg></span
+                  ><strong>1. Search</strong>
+                  <p>Find the right artist for your needs.</p>
+                </li>
+                <li>
+                  <span class="fya-how-icon" aria-hidden="true"
+                    >{{icon_calendar_7}}</span
+                  ><strong>2. Book</strong>
+                  <p>Choose your artist and book your slot.</p>
+                </li>
+                <li>
+                  <span class="fya-how-icon" aria-hidden="true"
+                    >{{icon_heart_8}}</span
+                  ><strong>3. Get Glamorous</strong>
+                  <p>Sit back and enjoy your beauty service.</p>
+                </li>
+              </ol>
+            </div>
+            <div class="fya-how-cta">
+              <img
+                src="assets/images/team.webp"
+                width="900"
+                height="600"
+                loading="lazy"
+                decoding="async"
+                alt=""
+              />
+              <div>
+                <h3>Your Beauty,<br />Our Priority</h3>
+                <p>Beauty services, at your address.</p>
+                <a class="btn primary" href="artists.html"
+                  >Browse artists <span aria-hidden="true">→</span></a
+                >
+              </div>
+            </div>
+          </section>
+        </script>
+
+        <template id="index-initialloading">
+          <div class="wrap">{{logo_1}}</div></template
+        >
+
+        <template id="index-initialloading-2">
+          <div class="section">
+            {{content_1}}
+            <div class="grid g2">{{skeletonCards_2}}</div>
+          </div></template
+        >
+
+        <template id="index-initialloading-title"
+          >Find an <em>artist</em></template
+        >
+
+        <template id="index-initialloading-title-2"
+          >Artist <em>profile</em></template
+        >
+
+        <template id="index-initialloading-title-3"
+          >Book your <em>appointment</em></template
+        >
+
+        <template id="index-initialloading-intro">
+          <div class="intro">
+            <h1>{{content_1}}</h1>
+          </div></template
+        >
+
+        <script type="text/html" id="index-initialloading-3">
+          {{content_1}}
+          <div class="grid g2">{{skeletonCards_page_artists_2}}</div>
+        </script>
+
+        <template id="index-boot-intro">
+          <div class="intro">
+            <h1>Access denied</h1>
+            <p class="muted">This page is not available for your account.</p>
+          </div></template
+        >
+
+        <template id="index-boot-intro-2">
+          <div class="intro">
+            <h1>Contact us</h1>
+            <p class="muted">The message form is temporarily unavailable.</p>
+          </div></template
+        >
+
+        <template id="index-boot-intro-3">
+          <div class="intro">
+            <h1>Temporarily unavailable</h1>
+            <p class="muted">
+              We couldn’t load this page. Try again in a moment.
+            </p>
+          </div></template
+        >
+      </main>
+    </div>
+    <footer id="footer"></footer>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <noscript><p>Enable JavaScript to use this website.</p></noscript>
+  </body>
+</html>
