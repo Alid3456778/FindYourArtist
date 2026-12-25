@@ -1,23 +1,11 @@
-Find Your Artist | Stock photo credits
-All six assets are distributed here as resized WebP images for the website demo.
-Pexels license: https://www.pexels.com/license/
-People in the photos are illustrative. They are not actual Find Your Artist
-partners, their clients, or endorsements of the platform.
+Find Your Artist | Image credits
 
-hero.webp — Elegant Bridal Portrait of Indian Bride in Red Attire, Deepak Sharma
-https://www.pexels.com/photo/elegant-bridal-portrait-of-indian-bride-in-red-attire-35963257/
-
-makeup.webp — Professional Makeup Artist Applying Bridal Makeup, Fahad Puthawala
-https://www.pexels.com/photo/professional-makeup-artist-applying-bridal-makeup-34025154/
-
-mehndi.webp — Texture of Henna on Bride Hands, Sagar Ahire
-https://www.pexels.com/photo/texture-of-henna-on-bride-hands-18066582/
-
-nails.webp — Hands with Manicured Nails, SHVETS production
-https://www.pexels.com/photo/hands-with-manicured-nails-9775261/
-
-hair.webp — Ornate Bridal Hairstyle with Floral Adornment
-https://www.pexels.com/photo/ornate-bridal-hairstyle-with-floral-adornment-36648211/
+Current site artwork: user-supplied hero image, category cards and icons,
+brand logo and separate portfolio watermark.
+The supplied hero was converted to lossless WebP with its visible pixels
+and dimensions preserved.
 
 team.webp — Professional Makeup Artist Tools and Brushes, Julia Filirovska
 https://www.pexels.com/photo/professional-makeup-artist-tools-and-brushes-37377913/
+Pexels license: https://www.pexels.com/license/
+The stock photo is illustrative and not an endorsement of the platform.

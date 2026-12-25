@@ -3,7 +3,6 @@
 .stack {display:grid;gap:18px}
 .grid {display:grid;gap:18px}
 .g2 {grid-template-columns:repeat(2,minmax(0,1fr))}
-.g3 {grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4 {grid-template-columns:repeat(4,minmax(0,1fr))}
 .intro p {max-width:55ch}
 .intro {margin-bottom:25px}
@@ -19,7 +18,7 @@
   .g4 {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:650px) {
-  .g2, .g3 {grid-template-columns:1fr}
+  .g2 {grid-template-columns:1fr}
   .card {padding:15px}
   .profile-art {height:245px}
 }

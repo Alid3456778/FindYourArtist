@@ -3,7 +3,6 @@
 .stack {display:grid;gap:18px}
 .grid {display:grid;gap:18px}
 .g2 {grid-template-columns:repeat(2,minmax(0,1fr))}
-.g3 {grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4 {grid-template-columns:repeat(4,minmax(0,1fr))}
 .intro p {max-width:55ch}
 .intro {margin-bottom:25px}
@@ -18,7 +17,7 @@
   .g4 {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:650px) {
-  .g2, .g3 {grid-template-columns:1fr}
+  .g2 {grid-template-columns:1fr}
   .card {padding:15px}
 }
 @media print {
@@ -37,3 +36,15 @@
 .slot-clock-parts label {min-width:0;font-size:.82rem}
 
 .partner-code code {color:var(--wine);font-size:.9rem;overflow-wrap:anywhere;user-select:all}
+
+/* The private document area is intentionally separate from public photos. */
+.id-proof {border-color:#d9c2ce}
+.id-proof h2 {margin:0}
+.id-proof-current {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.id-proof-current p {margin:3px 0 0}
+.id-proof-actions {gap:8px}
+.id-proof-remove {color:#a12839;border-color:#e9b6be}
+.id-proof-remove.is-pending {background:#fce8ec}
+.id-proof input[type=file] {max-width:100%;min-width:0}
+#idProofStatus:empty {display:none}
+@media(max-width:650px){.id-proof-actions {width:100%}.id-proof-actions .btn {flex:1}}

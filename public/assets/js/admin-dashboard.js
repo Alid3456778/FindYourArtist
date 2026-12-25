@@ -89,7 +89,7 @@ renderTemplate("admin-dashboard-pageview", {
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':'),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='order'){if(o)location.href='admin-orders.html?id='+encodeURIComponent(val);return;}
  if(act==='balance'&&o&&confirm('Record that the remaining balance was paid directly to the partner?')){await api('/bookings/'+encodeURIComponent(val)+'/balance','POST');await reloadState('Balance payment recorded.');return;}

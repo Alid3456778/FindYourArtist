@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto'),{spawn}
 const {createHmac,randomBytes}=crypto;
 const K='rzp_test_integration', S='integration_fixture_only', W='webhook_fixture_only';
 const sig=(s,v)=>createHmac('sha256',s).update(v).digest('hex');
+const sigSha1=(s,v)=>createHmac('sha1',s).update(v).digest('hex');
 if(require.main!==module){
  const mail=require('nodemailer');
  mail.createTransport=()=>({
@@ -22,9 +23,32 @@ if(require.main!==module){
    return {accepted:[message.to.address]};
   },close(){}
  });
- const realFetch=globalThis.fetch,orders=new Map();
+ const realFetch=globalThis.fetch,orders=new Map(),privateFiles=new Map();
  globalThis.fetch=async (url,options={})=>{
   const u=new URL(url);
+  if(u.origin==='https://upload.imagekit.io'){
+   assert.equal(options.headers.Authorization,'Basic '+Buffer.from(process.env.IMAGEKIT_PRIVATE_KEY+':').toString('base64'));
+   assert.equal(options.body.get('isPrivateFile'),'true');
+   assert.equal(options.body.get('folder'),'/find-your-artist-private-id-proofs');
+   assert.equal(options.body.get('overwriteFile'),'false');
+   const name=options.body.get('fileName'),payload=await options.body.get('file').text();
+   assert.match(name,/^[a-f0-9-]{36}\.txt$/);
+   assert.match(payload,/^[A-Za-z0-9+/]+={0,2}$/);
+   assert.doesNotMatch(Buffer.from(payload,'base64').toString('utf8'),/%PDF|PRIVATE-FIXTURE|PNG/);
+   const fileId=randomBytes(12).toString('hex'),url='https://ik.imagekit.io/fixture/find-your-artist-private-id-proofs/'+name;
+   privateFiles.set(fileId,{url,payload});return Response.json({fileId,url,isPrivateFile:true});
+  }
+  if(u.origin==='https://ik.imagekit.io'){
+   const record=[...privateFiles.values()].find(x=>x.url===u.origin+u.pathname);
+   const t=u.searchParams.get('ik-t'),signature=u.searchParams.get('ik-s');
+   assert.ok(Number(t)>Date.now()/1000);
+   assert.equal(signature,sigSha1(process.env.IMAGEKIT_PRIVATE_KEY,u.pathname.replace('/fixture/','')+t));
+   return record?new Response(record.payload,{headers:{'Content-Type':'text/plain'}}):new Response(null,{status:404});
+  }
+  if(u.origin==='https://api.imagekit.io'){
+   assert.equal(options.method,'DELETE');const id=u.pathname.split('/').at(-1),existed=privateFiles.delete(id);
+   return new Response(null,{status:existed?204:404});
+  }
   if(u.origin!=='https://api.razorpay.com')return realFetch(url,options);
   if(u.pathname==='/v1/orders'&&options.method==='GET')return Response.json({items:[]});
   if(u.pathname==='/v1/orders'&&options.method==='POST'){
@@ -58,9 +82,9 @@ async function main(){
   if(!uri){replica=await require('mongodb-memory-server').MongoMemoryReplSet.create({replSet:{count:1,args:['--nounixsocket','--setParameter','diagnosticDataCollectionEnabled=false']}});uri=replica.getUri();}
   const port=Number(process.env.TEST_PORT||33127), origin='http://127.0.0.1:'+port;
   const env={...process.env,NODE_ENV:'test',PORT:String(port),APP_ORIGIN:origin,MONGODB_URI:uri,MONGODB_DB:'fya_test_'+randomBytes(6).toString('hex'),
-   RAZORPAY_KEY_ID:K,RAZORPAY_KEY_SECRET:S,RAZORPAY_WEBHOOK_SECRET:W,
+   RAZORPAY_KEY_ID:K,RAZORPAY_KEY_SECRET:S,RAZORPAY_WEBHOOK_SECRET:W,TRUST_PROXY_HOPS:'1',
    ADMIN_EMAIL:'admin@example.test',ADMIN_PHONE:'+12025550100',ADMIN_PASSWORD:'FixturePassword!',
-   MAP_PROVIDER:'openfreemap',GMAIL_USER:'fixture@gmail.com',GMAIL_APP_PASSWORD:'abcdefghijklmnoq',RAZORPAY_MODE:'test',TEST_SMTP_FAIL:'yes'
+   IMAGEKIT_PRIVATE_KEY:'private_fixture_only',PARTNER_ID_DOCUMENT_KEY:'a1'.repeat(32),MAP_PROVIDER:'openfreemap',GMAIL_USER:'fixture@gmail.com',GMAIL_APP_PASSWORD:'abcdefghijklmnoq',RAZORPAY_MODE:'test',TEST_SMTP_FAIL:'yes'
   };
   const pass=env.ADMIN_PASSWORD;
   const run=(args,extra={})=>{
@@ -78,15 +102,18 @@ async function main(){
    if(i===119)throw Error('Server startup timeout: '+logs);
    await sleep(125);
   }
+  let testClientNumber=0;
   const client=()=>{
+   const clientIP='203.0.113.'+(++testClientNumber);
    let cookie='',csrf='';
    return async (p,body,method=body===undefined?'GET':'POST',extra={})=>{
-    const res=await fetch(origin+p,{method,headers:{cookie,origin,'content-type':'application/json','x-csrf-token':csrf,...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const res=await fetch(origin+p,{method,headers:{cookie,origin,'x-forwarded-for':clientIP,'content-type':'application/json','x-csrf-token':csrf,...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
     for(const value of res.headers.getSetCookie())cookie=value.split(';',1)[0];
-    const content=await res.text();let data;
-    try{data=JSON.parse(content)}catch{data=content}
+    const mime=res.headers.get('content-type')||'';let data;
+    if(/^(?:image\/|application\/pdf)/.test(mime))data=Buffer.from(await res.arrayBuffer());
+    else{const content=await res.text();try{data=JSON.parse(content)}catch{data=content}}
     if(data.csrf)csrf=data.csrf;
-    return {status:res.status,data};
+    return {status:res.status,data,headers:res.headers};
    };
   };
   const must=async p=>{const r=await p;assert.ok(r.status>=200&&r.status<300,JSON.stringify(r));return r.data;};
@@ -116,10 +143,45 @@ async function main(){
   const location={lat:18.5204,lng:73.8567},slot1={start:'11:00',end:'13:00',period:'Morning'},slot2={start:'15:00',end:'17:00',period:''};
   const profile={name:'Integration artist',email:'partner@example.test',phone:'+12025550101',password:pass,category:'Nails',area:'Pune',radius:10,years:3,...location,
    days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],services:[['Manicure',3500,3],['Styling',2500],['Fixture provider rejection',10]],slots:[slot1,slot2],profilePhoto:null,portfolioPhotos:[]};
-  const {id}=await must(admin('/api/admin/partners',profile));
+  const png=await require('sharp')({create:{width:16,height:12,channels:3,background:'#ffdde5'}}).png().toBuffer();
+  const imageProof={type:'Driving licence',data:'data:image/png;base64,'+png.toString('base64')};
+  const pdf=Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n% PRIVATE-FIXTURE\n%%EOF\n');
+  const pdfProof={type:'Other identity document',data:'data:application/pdf;base64,'+pdf.toString('base64')};
+  await fail(admin('/api/admin/partners',{...profile,idProof:{type:'Driving licence',data:'data:image/png;base64,'+Buffer.from('not an image').toString('base64')}}),422);
+  const {id}=await must(admin('/api/admin/partners',{...profile,idProof:imageProof}));
   await must(partner('/api/auth/login',{identity:profile.email,password:pass}));
   for(const [c,label,phone] of [[a,'one','+12025550102'],[b,'two','+12025550103']])await must(c('/api/auth/register',{name:'Customer '+label,email:label+'@example.test',phone,password:pass}));
   await fail(a('/api/admin/categories',{name:'Customer category'}),403);
+  const proofRoute='/api/admin/partners/'+id+'/id-proof';
+  const proofEdit='/api/admin/partners/'+id;
+  const proofState=()=>must(admin('/api/state?page=admin-partner-form&id='+id));
+  const proofInfo=(await proofState()).artists[0].idProof;
+  assert.equal(proofInfo.type,'Driving licence');assert.equal(proofInfo.mime,'image/png');
+  assert.deepEqual(Object.keys(proofInfo).sort(),['mime','size','type','uploadedAt']);
+  const view=await admin(proofRoute);
+  assert.equal(view.status,200);assert.deepEqual(view.data,png);
+  assert.match(view.headers.get('cache-control'),/no-store/);
+  assert.match(view.headers.get('content-disposition'),/^inline/);
+  await fail(guest(proofRoute),401);await fail(partner(proofRoute),403);await fail(a(proofRoute),403);
+  await fail(admin(proofRoute,undefined,'GET',{'sec-fetch-site':'cross-site'}),403);
+  for(const [client,scope] of [[guest,'artist'],[a,'artist'],[partner,'partner-profile'],[admin,'admin-partners'],[guest,'artists'],[admin,'index']]){
+   const state=await must(client('/api/state?page='+scope+'&id='+id));
+   assert.doesNotMatch(JSON.stringify(state),/idProof|identityProof|find-your-artist-private-id-proofs/);
+  }
+  await must(admin(proofEdit,{...profile,password:''},'PUT'));
+  assert.deepEqual((await admin(proofRoute)).data,png,'ordinary edit preserves the proof');
+  await fail(admin(proofEdit,{...profile,password:'',idProof:{type:'Driving licence',data:'data:application/pdf;base64,'+png.toString('base64')}},'PUT'),422);
+  assert.deepEqual((await admin(proofRoute)).data,png,'invalid replacement keeps the original');
+  await must(admin(proofEdit,{...profile,password:'',idProof:pdfProof},'PUT'));
+  const pdfView=await admin(proofRoute);assert.equal(pdfView.status,200);assert.deepEqual(pdfView.data,pdf);
+  assert.match(pdfView.headers.get('content-disposition'),/^attachment/);
+  assert.equal((await proofState()).artists[0].idProof.mime,'application/pdf');
+  await must(admin(proofEdit,{...profile,password:'',idProof:null},'PUT'));
+  await fail(admin(proofRoute),404);
+  assert.equal((await proofState()).artists[0].idProof,null);
+  await must(admin(proofEdit,{...profile,password:'',idProof:imageProof},'PUT'));
+  assert.deepEqual((await admin(proofRoute)).data,png);
+
   const partnerCode=(await must(partner('/api/state?page=partner-profile'))).artists[0].partnerCode;
   assert.match(partnerCode,/^FYA-P-[0-9A-F]{24}$/);
   assert.equal((await must(admin('/api/state?page=admin-partners'))).artists[0].partnerCode,partnerCode);
@@ -205,6 +267,12 @@ async function main(){
   assert.equal((await fetch(origin+'/api/razorpay/webhook',{method:'POST',headers:{'content-type':'application/json','x-razorpay-signature':sig(W,raw)},body:raw})).status,200);
   assert.equal((await must(owner(base+'/verify',payment))).status,'Confirmed');
   connection=await require('mongoose').createConnection(uri,{dbName:env.MONGODB_DB}).asPromise();
+  const storedProof=(await connection.db.collection('partners').findOne({id})).identityProof;
+  assert.match(storedProof.url,/find-your-artist-private-id-proofs/);
+  assert.ok(storedProof.fileId);
+  assert.doesNotMatch(JSON.stringify(storedProof),/data:image|PRIVATE-FIXTURE/);
+  for(let i=0;i<30&&await connection.db.collection('identityProofCleanup').countDocuments({});i++)await sleep(100);
+  assert.equal(await connection.db.collection('identityProofCleanup').countDocuments({}),0,'replaced proof cleanup must complete');
   const queue=connection.db.collection('mailOutbox');
   let job;
   for(let i=0;i<40;i++){job=await queue.findOne({bookingId});if(job?.status==='retry')break;await sleep(100);}
@@ -217,7 +285,7 @@ async function main(){
   job=await queue.findOne({bookingId});
   assert.equal(job.status,'sent');
   assert.equal(job.attempts,2);
-  assert.match(await must(owner(base+'/receipt')),/700\.00/);
+  const receipt=await must(owner(base+'/receipt'));assert.match(receipt,/700\.00/);assert.match(receipt,/data:image\/webp;base64,/);
   await fail(stranger(base+'/receipt'),404);
   state=await must(partner('/api/state'));assert.ok(JSON.stringify(state.orders).includes(body.address));assert.ok(!JSON.stringify(state.orders).includes(body.phone));
   const dayNow=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -412,6 +480,15 @@ async function main(){
     await p.getByText('Category deleted.',{exact:true}).waitFor();
     await p.goto(origin+'/admin-partner-form.html?id='+id);
     await p.locator('[name=category]').waitFor();
+    await p.getByRole('heading',{name:'Identity proof'}).waitFor();
+    const viewLink=p.getByRole('link',{name:'View document'});
+    assert.equal(await viewLink.getAttribute('href'),proofRoute);
+    assert.equal((await p.request.get(origin+proofRoute)).status(),200);
+    await p.locator('[name=idProofType]').selectOption('Other identity document');
+    await p.locator('[name=idProofFile]').setInputFiles({name:'test-proof.pdf',mimeType:'application/pdf',buffer:pdf});
+    await p.getByText('Document selected. Save the partner to upload it securely.').waitFor();
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'ID proof must not overflow mobile');
+
     assert.equal(await p.locator('[name=category]').inputValue(),'Nails');
     assert.match(await p.locator('[name=category] option:checked').textContent(),/deleted/);
     await p.goto(origin+'/admin-categories.html');
@@ -459,6 +536,7 @@ async function main(){
   assert.deepEqual(await categoryNames(admin,'admin-categories'),beforeRestart);
   await must(admin('/api/admin/categories',{name:'Hair'}));
   assert.ok((await landing()).categories.some(c=>c.name==='Hair'));
+  console.log('PASS: private ImageKit upload/retrieval, role restrictions, file validation, document replacement/removal, public-state privacy and cleanup.');
   console.log('PASS: category add, hide/show, delete, restore, booking preservation, role access, catalog invalidation and restart persistence.');
   console.log('PASS: real replica-set app, static UI, roles and CSRF, Pune radius, concurrent holds, multi-service selection, quantity limits and snapshot validation, open dates, verified webhook/callback replay, receipt and contact privacy, cache invalidation and scoped state, status transitions, balance, review, hold expiry, leave, ban, Gmail queue redirection/retry, and a redacted provider 502 that releases the hold.');
  }catch(e){console.error(logs);throw e}

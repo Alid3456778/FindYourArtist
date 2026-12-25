@@ -69,7 +69,7 @@ async function perform(e){
  if(chip){selectedCat=chip.dataset.category;$$('[data-category]').forEach(b=>b.setAttribute('aria-pressed',String(b===chip)));updateArtists();return;}
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act]=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='nearby'){await findNearby(b);return;}
  if(act==='browse-all'){nearby=null;$('#nearbyStatus').textContent='Browsing all Pune artists.';updateArtists();$('[data-action=nearby]').focus();return;}
@@ -79,9 +79,6 @@ main.addEventListener('input',e=>{if(e.target.id==='searchArtists')updateArtists
 function render(){
  main.innerHTML=pageView();
  updateArtists();
-}
-async function reloadState(msg){
- await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{

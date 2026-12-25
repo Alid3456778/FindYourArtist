@@ -16,7 +16,7 @@ const pageView=()=>renderTemplate("admin-reviews-pageview-intro")+renderTemplate
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':'), n=Number(val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='hide-review'&&reviews[n]){const r=reviews[n];await api('/admin/reviews/'+encodeURIComponent(r.id)+'/visibility','POST',{hidden:!r.hidden});await reloadState('Review visibility updated.');return;}
  if(act==='delete-review'&&reviews[n]&&confirm('Permanently delete this review?')){await api('/admin/reviews/'+encodeURIComponent(reviews[n].id),'DELETE');await reloadState('Review deleted.');return;}

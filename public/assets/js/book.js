@@ -215,7 +215,7 @@ async function checkout(){
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':'), n=Number(val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='geolocate'){
   if(!navigator.geolocation)throw Error('Location is unavailable. Select the service address on the map.');
@@ -244,9 +244,6 @@ function render(){
  main.innerHTML=pageView();
  bindMap();
  if($('#slotChoices'))loadSlots({findNext:true});
-}
-async function reloadState(msg){
- await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{

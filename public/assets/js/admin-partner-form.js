@@ -66,6 +66,53 @@ function categoryOptions(artist){
  if(artist?.category&&!names.includes(artist.category))names.unshift([artist.category,artist.category+' (deleted — reassign or restore)']);
  return names;
 }
+// ID-proof UI and upload belong only to this admin page.
+const proofTypes=['Aadhaar (masked)','Driving licence','Other identity document'];
+const proofMaxBytes=5*1024*1024;
+const proofMime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',pdf:'application/pdf'};
+let removeProof=false;
+function identityProofPanel(a){
+ const proof=a?.idProof;
+ const details=proof?((proof.mime==='application/pdf'?'PDF':'Image')+' · '+Math.max(1,Math.round(proof.size/1024))+' KB · Saved '+new Date(proof.uploadedAt).toLocaleDateString('en-IN')):'';
+ return renderTemplate("admin-partner-form-identity-proof",{
+  saved_proof:proof?renderTemplate("admin-partner-form-saved-proof",{
+   type:esc(proof.type),details:esc(details),url:'/api/admin/partners/'+encodeURIComponent(a.id)+'/id-proof',
+   view_label:proof.mime==='application/pdf'?'Download PDF':'View document'
+  }):renderTemplate("admin-partner-form-no-proof"),
+  proof_types:proofTypes.map(type=>'<option value="'+esc(type)+'" '+(proof?.type===type?'selected':'')+'>'+esc(type)+'</option>').join('')
+ });
+}
+function checkProofFile(file){
+ const mime=file?.type||proofMime[file?.name.split('.').at(-1).toLowerCase()];
+ if(!Object.values(proofMime).includes(mime)||!file.size||file.size>proofMaxBytes)throw Error('Choose a JPG, PNG, WebP or PDF file up to 5 MB.');
+ return mime;
+}
+async function proofForSave(form){
+ const file=form.elements.idProofFile.files[0];
+ if(!file)return removeProof?{idProof:null}:{};
+ const type=form.elements.idProofType.value;
+ if(!proofTypes.includes(type))throw Error('Select the identity document type.');
+ const mime=checkProofFile(file);
+ const base64=await new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read the ID proof file.'));
+  reader.readAsDataURL(file);
+ });
+ return {idProof:{type,data:'data:'+mime+';base64,'+base64}};
+}
+main.addEventListener('change',e=>{
+ if(e.target.name!=='idProofFile')return;
+ const file=e.target.files[0];if(!file)return;
+ const message=$('#idProofStatus');
+ // Selecting a replacement cancels a pending removal, even if the file is invalid.
+ removeProof=false;
+ const removeButton=$('[data-action=remove-id-proof]',main);
+ if(removeButton){removeButton.classList.remove('is-pending');removeButton.textContent='Remove proof';removeButton.setAttribute('aria-pressed','false');}
+ try{
+  checkProofFile(file);
+  message.textContent='Document selected. Save the partner to upload it securely.';
+ }catch(error){e.target.value='';message.textContent=error.message+' The existing document, if any, will be kept.';}
+});
 const pageView=()=>{const a=artists.find(x=>x.id===q.get('id'));return renderTemplate("admin-partner-form-pageview-intro", {
   content_1: a?'Edit partner':'Add partner',
   partner_code: a?.partnerCode?renderTemplate("admin-partner-form-partner-code",{code:esc(a.partnerCode)}):''
@@ -82,6 +129,7 @@ const pageView=()=>{const a=artists.find(x=>x.id===q.get('id'));return renderTem
   partnerMapPanel_12: partnerMapPanel(),
   a_bio_13: esc(a?.bio||''),
   window_FYAPhotos_markup_a_14: window.FYAPhotos?.markup(a)||'',
+  identity_proof:identityProofPanel(a),
   content_15: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>renderTemplate("admin-partner-form-pageview-item", {
   d_1: d,
   content_2: (a?workdays(a):DEFAULT_DAYS).includes(d)?'checked':'',
@@ -94,8 +142,15 @@ function inlineSlotError(text){const el=$('#inlineSlotError');el.hidden=false;el
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act]=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
+ if(act==='remove-id-proof'){
+  if(!removeProof&&!confirm('Remove the saved private ID proof when you save this partner?'))return;
+  removeProof=!removeProof;
+  if(removeProof)$('[name=idProofFile]',main).value='';
+  b.textContent=removeProof?'Keep saved proof':'Remove proof';b.classList.toggle('is-pending',removeProof);b.setAttribute('aria-pressed',String(removeProof));
+  $('#idProofStatus').textContent=removeProof?'The stored document will be removed when you save.':'The saved document will be kept.';return;
+ }
  if(act==='add-service'){$('#serviceRows').insertAdjacentHTML('beforeend',serviceFields());$$('#serviceRows [name=svc]').at(-1).focus();return;}
  if(act==='drop-service'){if($$('.service-row').length>1)b.closest('.service-row').remove();else toast('Keep at least one service.');return;}
  if(act==='add-slot'){$('#inlineSlots').insertAdjacentHTML('beforeend',slotFields());$$('#inlineSlots [name=slotStartHour]').at(-1).focus();return;}
@@ -114,7 +169,8 @@ async function submit(f){
   if(slots.some((w,i)=>i>0&&minOf(w.start)<minOf(slots[i-1].end))){inlineSlotError('Two slots overlap. Adjust the times before saving.');return;}
   if(!partnerPinState){const label=$('#partnerPinLabel');label.textContent='Select the partner’s base location on the map before saving.';label.scrollIntoView({block:'center'});throw Error(label.textContent);}
   const photoData=window.FYAPhotos?.data(f)||{};
-  const body={...photoData,name:v('name'),email:v('email'),phone:v('phone'),password,bio:v('bio'),category:v('category'),area:v('area'),radius:Number(v('radius')),years:Number(v('years')),lat:partnerPinState.lat,lng:partnerPinState.lng,days,services,slots};
+  const privateProof=await proofForSave(f);
+  const body={...photoData,...privateProof,name:v('name'),email:v('email'),phone:v('phone'),password,bio:v('bio'),category:v('category'),area:v('area'),radius:Number(v('radius')),years:Number(v('years')),lat:partnerPinState.lat,lng:partnerPinState.lng,days,services,slots};
   const id=f.dataset.id;await api('/admin/partners'+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',body);
   location.href='admin-partners.html';
  }
@@ -122,13 +178,11 @@ async function submit(f){
 
 function render(){
  const artist=artists.find(x=>x.id===q.get('id'));
+ removeProof=false;
  partnerPinState=pointOf(artist?.lat,artist?.lng);
  main.innerHTML=pageView();
  window.FYAPhotos?.bind(main);
  bindMap();
-}
-async function reloadState(msg){
- await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{

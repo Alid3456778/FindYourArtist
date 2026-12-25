@@ -89,7 +89,7 @@ async function perform(e){
  }
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':'), n=Number(val);
  if(act==='close-dialog'){b.closest('dialog')?.close();return;}
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='block'&&users[n]){const u=users[n];await api('/admin/users/'+encodeURIComponent(u.id)+'/block','POST',{blocked:!u.blocked});await reloadState('Customer access updated.');return;}

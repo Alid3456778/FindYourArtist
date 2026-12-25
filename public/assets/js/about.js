@@ -7,9 +7,7 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("about-pageview-intro")+renderTemplate("about-pageview", {
-  content_1: img('team','A professional kit of makeup brushes and tools','profile-art')
- });
+const pageView=()=>renderTemplate("about-pageview-intro")+renderTemplate("about-pageview");
 const legacyContact=()=>{
  if(location.hash!=='#contact')return false;
  location.replace('contact.html');return true;
@@ -18,15 +16,12 @@ window.addEventListener('hashchange',legacyContact);
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act]=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
 }
 
 function render(){
  main.innerHTML=pageView();
-}
-async function reloadState(msg){
- await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{

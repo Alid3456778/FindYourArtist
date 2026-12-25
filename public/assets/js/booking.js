@@ -82,7 +82,7 @@ function pollBooking(){
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':'),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='cancel'&&o?.status==='Confirmed'&&!o.cancelRequested&&confirm('Request cancellation? The booking stays confirmed while an admin reviews it.')){await api('/bookings/'+encodeURIComponent(val)+'/cancel','POST');await reloadState('Cancellation requested.');return;}
 }

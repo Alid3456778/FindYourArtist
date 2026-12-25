@@ -17,7 +17,7 @@ function mobileNavigation(){
 function renderFooter(){
 $('#footer').className='footer';
 $('#footer').innerHTML=`<div class="wrap site-footer-wrap">
- <div class="site-footer-brand">${logo}<p>At-home beauty services in Pune. Find an artist for everyday care or your next special occasion.</p></div>
+ <div class="site-footer-brand"><a class="brand footer-logo" href="index.html"><img src="assets/brand-art.webp" alt="Find Your Artist" width="450" height="393" loading="lazy" decoding="async"></a><p>At-home beauty services in Pune. Find an artist for everyday care or your next special occasion.</p></div>
  <nav class="site-footer-links" aria-label="Footer">
   <div><h2>Explore</h2><ul><li><a href="artists.html">Find an artist</a></li><li><a href="index.html#fya-how-title">How it works</a></li><li><a href="about.html">About us</a></li></ul></div>
   <div><h2>Support</h2><ul><li><a href="contact.html">Contact</a></li><li><a href="${me?profileRoute()+'.html':'login.html'}">${me?'My profile':'Sign in'}</a></li><li><a href="policy.html#cancellations">Cancellations and refunds</a></li></ul></div>

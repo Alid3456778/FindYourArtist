@@ -32,7 +32,7 @@ const renderPartner=(filter='All')=>{$('#partnerRows').innerHTML=table([...order
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':'),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='dismiss-complete'){const dlg=$('#completeOrderDialog');if(dlg&&!$('button[type=submit]',dlg)?.disabled)dlg.close();return;}
  if(act==='complete'){

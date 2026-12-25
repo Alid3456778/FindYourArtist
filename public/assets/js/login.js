@@ -15,7 +15,7 @@ const pageView=()=>renderTemplate("login-pageview-intro")+renderTemplate("login-
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act]=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
 }
 async function submit(f){
@@ -29,9 +29,6 @@ async function submit(f){
 
 function render(){
  main.innerHTML=pageView();
-}
-async function reloadState(msg){
- await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{

@@ -15,7 +15,11 @@ for(const name of pages){
  assert.ok(js.includes("page:'"+name+"'"),name+' state scope missing');
  assert.ok(js.includes("applyState(await api('/state?'+params))"),name+' state request missing');
  assert.doesNotMatch(html,/assets\/ui\.(js|css)/);
+ assert.ok(html.includes('assets/brand-mark.webp'),name+' favicon is not updated');
 }
+assert.equal(existsSync(path.join(assets,'logo.webp')),false);
+assert.ok(existsSync(path.join(assets,'brand-mark.webp')));
+assert.ok(existsSync(path.join(assets,'brand-art.webp')));
 assert.equal(existsSync(path.join(assets,'ui.js')),false);
 assert.equal(existsSync(path.join(assets,'ui.css')),false);
 assert.doesNotMatch(readFileSync(path.join(assets,'shared/common.js'),'utf8'),/api\('\/state/);

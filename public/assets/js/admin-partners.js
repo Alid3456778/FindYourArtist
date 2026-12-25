@@ -98,7 +98,7 @@ async function perform(e){
  }
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='featured'){
   const a=artists.find(x=>x.id===val);if(!a)return;

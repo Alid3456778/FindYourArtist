@@ -289,9 +289,13 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   assert.equal(written.filter(w=>w.path==='/api/admin/partners').length,0,'No map pin must prevent partner creation');
   await p.locator('#partnerMap .maplibregl-canvas').click({position:{x:100,y:100}});
   await p.locator('#partnerPinLabel').getByText('Partner base location selected.').waitFor();
+  await newPartnerForm.locator('[name=idProofType]').selectOption('Driving licence');
+  await newPartnerForm.locator('[name=idProofFile]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:tinyPng});
+  await p.getByText('Document selected. Save the partner to upload it securely.').waitFor();
   await p.getByRole('button',{name:'Save partner'}).click();
   await p.waitForURL('**/admin-partners.html');
   const created=written.find(w=>w.path==='/api/admin/partners').body;
+  assert.deepEqual(created.idProof,{type:'Driving licence',data:'data:image/png;base64,'+tinyPng.toString('base64')});
   assert.ok(created.lat>18&&created.lat<19&&created.lng>73&&created.lng<74,'Map-selected Pune location is submitted automatically');
 
   // Load every entry point, including pages not needed by the interaction tests.
@@ -309,6 +313,12 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
     await stateRequest;
     const heading=await p.locator('main h1').first().textContent();
     assert.doesNotMatch(heading,/Temporarily unavailable|Access denied/i,name);
+    const headerLogo=p.locator('#header .brand img'),footerLogo=p.locator('#footer .footer-logo img');
+    assert.equal(await headerLogo.getAttribute('src'),'assets/brand-mark.webp');
+    assert.equal(await footerLogo.getAttribute('src'),'assets/brand-art.webp');
+    await headerLogo.evaluate(img=>img.decode());
+    assert.ok(await headerLogo.evaluate(img=>img.naturalWidth>0&&img.getBoundingClientRect().width>0));
+
    }
   }
   assert.deepEqual(errors,[]);

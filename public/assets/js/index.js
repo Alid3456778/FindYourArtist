@@ -38,7 +38,6 @@ const categoryTile=name=>{
 };
 const featuredHomeArtists=()=>artists.filter(a=>a.featured===true&&!a.banned&&listedCategories().includes(a.category));
 const pageView=()=>renderTemplate("index-pageview", {
-  content_1: img('hero','Indian bride in traditional red attire','',true),
   icon_pin_2: icon('pin'),
   icon_calendar_3: icon('calendar'),
   icon_shield_4: icon('shield'),
@@ -52,15 +51,12 @@ const pageView=()=>renderTemplate("index-pageview", {
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act]=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
 }
 
 function render(){
  main.innerHTML=pageView();
-}
-async function reloadState(msg){
- await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{

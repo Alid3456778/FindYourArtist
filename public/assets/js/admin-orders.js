@@ -92,7 +92,7 @@ function showOrder(id){
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':'),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='order'){showOrder(val);return;}
  if(act==='approve-cancellation'&&(o?.cancelRequested||o?.cancelRequestedAt)&&confirm('Approve this cancellation without issuing a refund?')){await api('/bookings/'+encodeURIComponent(val)+'/approve-cancellation','POST',{});await reloadState('Cancellation approved.');return;}

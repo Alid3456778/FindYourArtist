@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "create-admin": "node --env-file-if-exists=.env server.js create-admin",
-    "test": "node test/payments.cjs && node test/payments-live.cjs",
+    "test": "node test/page-structure.cjs && node test/assets.cjs && node test/payments.cjs && node test/payments-live.cjs",
     "test:api": "node test/api.cjs",
     "mail:verify": "node --env-file-if-exists=.env server.js mail-verify",
     "mail:test": "node --env-file-if-exists=.env server.js mail-test",

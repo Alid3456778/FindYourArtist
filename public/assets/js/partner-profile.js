@@ -62,7 +62,7 @@ const pageView=()=>{const a=artistBy(me?.artistId);return renderTemplate("partne
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
- const [act,val='']=b.dataset.action.split(':'), n=Number(val),o=orders.find(x=>x.id===val);
+ const [act,val='']=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='leave-prev'||act==='leave-next'){leaveMonth=new Date(leaveMonth.getFullYear(),leaveMonth.getMonth()+(act==='leave-next'?1:-1),1);renderLeaveCalendar();return;}
  if(act==='leave-day'&&val>=puneDate()){if(pendingDays.has(val))pendingDays.delete(val);else pendingDays.add(val);renderLeaveCalendar();$('[data-action="leave-day:'+val+'"]')?.focus();return;}
@@ -72,9 +72,6 @@ async function perform(e){
 function render(){
  main.innerHTML=pageView();
  renderLeaveCalendar();
-}
-async function reloadState(msg){
- await refresh();render();if(msg)toast(msg);
 }
 
 main.addEventListener('click',e=>{

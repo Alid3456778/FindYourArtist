@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff8fb">
 <title>Partner setup | Find Your Artist</title>
-<link rel="icon" href="assets/logo.webp" type="image/webp">
+<link rel="icon" href="assets/brand-mark.webp" type="image/webp">
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/admin-partner-form.css">
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
@@ -58,7 +58,7 @@
 <template id="admin-partner-form-pageview"><form class="form" data-form="partner" data-id="{{a_id_1}}">
   <section class="card form">
   <h2>1. Partner details</h2>
-  <div class="grid g2"><label>Name<input name="name" type="text" value="{{a_name_2}}" required></label><label>Email<input name="email" type="email" value="{{a_email_3}}" required></label><label>Phone<input name="phone" type="tel" value="{{a_phone_4}}" required></label>{{content_5}}{{content_6}}<label>Base area<input name="area" type="text" value="{{a_area_7}}" required></label><label>Service radius (km)<input name="radius" type="number" value="{{a_radius_10}}" min="1" required></label><label>Experience (years)<input name="years" type="number" value="{{a_years_11}}" min="0" required></label></div>{{partnerMapPanel_12}}<label>Short biography<textarea name="bio" maxlength="300">{{a_bio_13}}</textarea></label></section>{{window_FYAPhotos_markup_a_14}}<section class="card form">
+  <div class="grid g2"><label>Name<input name="name" type="text" value="{{a_name_2}}" required></label><label>Email<input name="email" type="email" value="{{a_email_3}}" required></label><label>Phone<input name="phone" type="tel" value="{{a_phone_4}}" required></label>{{content_5}}{{content_6}}<label>Base area<input name="area" type="text" value="{{a_area_7}}" required></label><label>Service radius (km)<input name="radius" type="number" value="{{a_radius_10}}" min="1" required></label><label>Experience (years)<input name="years" type="number" value="{{a_years_11}}" min="0" required></label></div>{{partnerMapPanel_12}}<label>Short biography<textarea name="bio" maxlength="300">{{a_bio_13}}</textarea></label></section>{{window_FYAPhotos_markup_a_14}}{{identity_proof}}<section class="card form">
   <h2>2. Working days</h2>
   <p class="muted">Uncheck every day to pause new bookings without banning the partner. Existing bookings stay in place.</p>
   <div class="row" aria-label="Working days">{{content_15}}</div></section>
@@ -74,15 +74,34 @@
   <p id="inlineSlotError" class="notice" tabindex="-1" role="alert" hidden></p></section>
   <div class="row"><button class="btn primary">Save partner</button><a class="btn " href="admin-partners.html">Back to partners</a></div></form></template>
 
+<template id="admin-partner-form-identity-proof">
+<section class="card form id-proof" aria-labelledby="identityProofTitle">
+  <div class="row between"><h2 id="identityProofTitle">Identity proof</h2><span class="tag">Admin only</span></div>
+  <p class="muted">Optional. Upload one document for identity verification. Use a masked Aadhaar card, driving licence or another identity document with the partner’s consent. It is encrypted, stored separately from public photos and never shown to customers or partners.</p>
+  {{saved_proof}}
+  <div class="grid g2">
+    <label>Document type<select name="idProofType"><option value="">Choose a type</option>{{proof_types}}</select></label>
+    <label>Upload or replace document<input type="file" name="idProofFile" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"></label>
+  </div>
+  <small>JPG, PNG, WebP or PDF · maximum 5 MB. Save partner to apply any changes.</small>
+  <p id="idProofStatus" role="status" aria-live="polite" class="muted"></p>
+</section></template>
+
+<template id="admin-partner-form-saved-proof">
+<div class="id-proof-current panel">
+  <div><strong>{{type}}</strong><p class="muted">{{details}}</p></div>
+  <div class="row id-proof-actions">
+    <a class="btn" href="{{url}}" target="_blank" rel="noopener noreferrer">{{view_label}}</a>
+    <button class="btn id-proof-remove" type="button" data-action="remove-id-proof">Remove proof</button>
+  </div>
+</div></template>
+
+<template id="admin-partner-form-no-proof"><p class="panel muted">No identity proof submitted yet.</p></template>
+
 <template id="admin-partner-form-boot-intro">
 <div class="intro">
   <h1>Access denied</h1>
   <p class="muted">This page is not available for your account.</p></div></template>
-
-<template id="admin-partner-form-boot-intro-2">
-<div class="intro">
-  <h1>Contact us</h1>
-  <p class="muted">The message form is temporarily unavailable.</p></div></template>
 
 <template id="admin-partner-form-boot-intro-3">
 <div class="intro">

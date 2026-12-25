@@ -34,7 +34,6 @@ const listedCategories=()=>categories.filter(c=>c.visible).map(c=>c.name);
 const DEFAULT_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat'];
 const PERIODS=['Morning','Afternoon','Evening'];
 const minOf=v=>{const m=/^(\d{2}):(\d{2})$/.exec(v||'');if(!m)return NaN;const h=Number(m[1]),n=Number(m[2]);return h<24&&n<60?h*60+n:NaN};
-const clockValue=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const displayTime=n=>String(Math.floor(n/60)%12||12).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM');
 const workdays=a=>a.days??DEFAULT_DAYS;
 const hoursFor=a=>weeklySlots[a.id]||a.slots||[];
@@ -47,7 +46,6 @@ const currentArtist=()=>artistBy(q.get('id'));
 const status=s=>`<span class="tag ${['Confirmed','Completed','Active','Visible','Available','Approved'].includes(s)?'good':['Unavailable','No hours set'].includes(s)?'wait':''}">${esc(s)}</span>`;
 const btn=(text,url,kind='primary')=>`<a class="btn ${kind}" href="${esc(url)}">${text}</a>`;
 const action=(text,data,kind='')=>`<button type="button" class="btn ${kind}" data-action="${esc(data)}">${text}</button>`;
-const img=(name,alt='',cls='',eager=false)=>`<img class="${cls}" decoding="async" src="assets/images/${['hero','makeup','mehndi','nails','hair','team'].includes(name)?name:'makeup'}.webp" alt="${esc(alt)}" ${eager?'fetchpriority="high"':'loading="lazy"'}>`;
 const localPhoto=(uri,alt,cls='',eager=false)=>`<img class="${cls}" src="${esc(uri)}" alt="${esc(alt)}" decoding="async" ${eager?'fetchpriority="high"':'loading="lazy"'}>`;
 const initials=a=>(a.name||'Artist').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('');
 const photoButton=(photo,alt,cls='')=>`<button type="button" class="photo-trigger ${cls}" data-preview-photo aria-haspopup="dialog" aria-label="Enlarge ${esc(alt)}">${photo}<span class="photo-zoom">${icon('expand')}</span></button>`;
@@ -63,7 +61,6 @@ const portfolioImages=a=>{
  const photos=(a.portfolioPhotos||[]).filter(safeURL);
  return photos.length?photos.map((uri,i)=>`<div class="portfolio-photo-frame ${portfolioPhotoClass(a,uri)}">${localPhoto(uri,'Portfolio photo '+(i+1),'profile-art')}</div>`).join(''):'<p class="muted">No portfolio photos yet.</p>';
 };
-const intro=(title,detail='',kicker='')=>`<div class="intro">${kicker?`<p class="eyebrow">${kicker}</p>`:''}<h1>${title}</h1>${detail?`<p class="muted">${detail}</p>`:''}</div>`;
 const table=(heads,rows)=>`<div class="scroll"><table><thead><tr>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">No records to show.</td></tr>`}</tbody></table></div>`;
 const field=(label,name,type='text',v='',attrs='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(v)}" ${attrs}></label>`;
 const select=(label,name,options,v)=>`<label>${label}<select name="${name}">${options.map(o=>Array.isArray(o)?`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`:`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
@@ -90,7 +87,7 @@ const symbols={
 };
 const icon=name=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${symbols[name]||symbols.sparkle}</svg>`;
 const navLink=([key,lab],withIcon=false)=>`<a href="${key}.html" ${active===key?'aria-current="page"':''}>${withIcon?icon({index:'home',artists:'artists',bookings:'calendar',account:'profile'}[key]):''}<span>${lab}</span></a>`;
-const logo=`<a class="brand" href="index.html"><img src="assets/logo.webp" alt="" width="41" height="41"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>`;
+const logo=`<a class="brand" href="index.html"><img src="assets/brand-mark.webp" alt="" width="206" height="177"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>`;
 const profileRoute=(account=me)=>({admin:'admin-profile',partner:'partner-profile',customer:'account'})[account?.role]||'account';
 const isInternal=role!=='public';
 document.body.classList.toggle('internal',isInternal);
@@ -116,7 +113,6 @@ const currentOrder=()=>q.has('id')?orders.find(o=>o.id===bookingId(q.get('id')))
 const orderHeads=['Booking','Customer','Service','When','Total','Status'];
 const adminOrderHeads=['Booking','Customer','Service','When','Total','Advance paid','Balance remaining','Status','Action'];
 const leaveSetFor=id=>new Set(leaveDates[id]||[]);
-const isOff=(id,day)=>leaveSetFor(id).has(day);
 function toast(msg,options={}){
  const root=$('#toast');if(!root)return;
  root.hidden=false;root.setAttribute('aria-live','polite');root.setAttribute('aria-atomic','false');

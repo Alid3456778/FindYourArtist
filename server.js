@@ -4,6 +4,7 @@ const {z}=require('zod'),bcrypt=require('bcryptjs'),cookieParser=require('cookie
 const {rateLimit}=require('express-rate-limit');
 const {randomBytes,randomUUID,createHash,timingSafeEqual}=require('node:crypto');
 const path=require('node:path');
+const identityProof=require('./lib/partner-id-proof.cjs');
 const ENV=process.env, PORT=Number(ENV.PORT||3000), PROD=ENV.NODE_ENV==='production';
 const APP_ORIGIN=new URL(ENV.APP_ORIGIN||'http://localhost:'+PORT).origin;
 const PUBLIC=path.join(__dirname,'public'), app=express();
@@ -167,13 +168,14 @@ const holdAvailable=async(o,session)=>{
 const releaseHold=async()=>{};
 // MongoDB's immutable, unique ObjectId is distinct from the public routing UUID.
 const partnerCode=a=>a._id?'FYA-P-'+String(a._id).toUpperCase():undefined;
-const asArtist=(a,privateView=false,ownPartner=false)=>{
+const asArtist=(a,privateView=false,ownPartner=false,proofView=false)=>{
  const services=(a.services||[]).filter(s=>s.active!==false);
  const out={id:a.id,name:a.name,category:a.category,area:a.area,services:services.map(s=>[s.name,rupee(s.pricePaise),serviceLimit(s)]),
   profilePhoto:a.profilePhoto?.url||'',portfolioPhotos:(a.portfolioPhotos||[]).map(i=>i.url),portfolioWatermarked:(a.portfolioPhotos||[]).filter(i=>i.watermarked===true).map(i=>i.url),photo:'',days:a.days||[],banned:!!a.banned,featured:a.featured===true,radius:a.radius,years:a.years,bio:a.bio,
   rating:a.ratingCount?Number(a.ratingAvg).toFixed(1):'New',reviews:a.ratingCount||0,slotCount:(a.slots||[]).length};
  if(privateView){out.email=a.email;out.phone=a.phone;out.lng=a.baseLocation?.coordinates[0];out.lat=a.baseLocation?.coordinates[1];}
  if(privateView||ownPartner)out.partnerCode=partnerCode(a);
+ if(privateView&&proofView)out.idProof=identityProof.summary(a.identityProof);
  return out;
 };
 const visibleBooking=o=>Boolean(o.paidAt&&(PAID.includes(o.status)||o.confirmedAt&&['Cancelled','Refunded','Refund pending'].includes(o.status)));
@@ -272,7 +274,7 @@ function installCore(payment){
   {$sort:{catalogAddedAt:1,_id:1}},
   {$project:{_id:0,name:1,visible:1}}
  ]).toArray();
- const browseProjection={_id:0,accountId:0,email:0,phone:0,baseLocation:0,bio:0,portfolioPhotos:0,leaveDates:0};
+ const browseProjection={_id:0,accountId:0,email:0,phone:0,baseLocation:0,bio:0,portfolioPhotos:0,leaveDates:0,identityProof:0};
  const canList={banned:{$ne:true}};
  const publicCatalog=scope=>{
   const hit=catalogCache.get(scope);
@@ -331,7 +333,7 @@ function installCore(payment){
   const ownDetail=page==='booking'&&role==='customer'?o.find(x=>visibleBooking(x)&&(!id||x.id===id.replace(/^FMA-/i,"FYA-"))):null;
   const bookingPortrait=ownDetail?await artists().findOne({id:ownDetail.artist,...canList},{projection:{_id:0,profilePhoto:1}}):null;
   const publicDetail=page==='artist'||page==='book';
-  const cards=a.filter(x=>!publicDetail&&(privateCards||role==='partner')||visible.has(x.category)).map(x=>asArtist(x,privateCards,role==='partner'&&!publicDetail&&x.id===artistId&&(all||partnerPages.has(page))));
+  const cards=a.filter(x=>!publicDetail&&(privateCards||role==='partner')||visible.has(x.category)).map(x=>asArtist(x,privateCards,role==='partner'&&!publicDetail&&x.id===artistId&&(all||partnerPages.has(page)),page==='admin-partner-form'));
   if(role==='customer'){
    const ids=new Set(cards.map(x=>x.id));
    for(const rec of o)if(!ids.has(rec.artist)){cards.push({id:rec.artist,name:rec.artistName,services:[],days:[],banned:true});ids.add(rec.artist);}
@@ -506,7 +508,8 @@ function installCore(payment){
   const src=require('node:fs').readFileSync(path.join(PUBLIC,'booking.html'),'utf8');
   const contactSource=(src.match(/<template\s+id="booking-support"[^>]*>([\s\S]*?)<\/template>/)?.[1]||'').replace(/<!--[\s\S]*?-->/g,'');
   const support=/href="tel:/.test(contactSource)?contactSource:'';
-  res.attachment(v.id+'-receipt.html').type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><title>'+esc(v.id)+' Booking receipt</title><style>body{font:16px system-ui;max-width:44rem;margin:2rem auto;padding:1rem}dt{font-weight:bold;margin-top:.7em}dd{margin-left:0}</style><h1>Find Your Artist</h1><p>Booking receipt · Not a GST tax invoice</p><dl>'+lines.map(([k,x])=>'<dt>'+esc(k)+'</dt><dd>'+esc(x||'')+'</dd>').join('')+'</dl>'+support+'</html>');
+  const receiptLogo=require('node:fs').readFileSync(path.join(PUBLIC,'assets','brand-art.webp')).toString('base64');
+  res.attachment(v.id+'-receipt.html').type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><title>'+esc(v.id)+' Booking receipt</title><style>body{font:16px system-ui;max-width:44rem;margin:2rem auto;padding:1rem}dt{font-weight:bold;margin-top:.7em}dd{margin-left:0}</style><h1><img src="data:image/webp;base64,'+receiptLogo+'" width="150" style="display:block;height:auto" alt="Find Your Artist"></h1><p>Booking receipt · Not a GST tax invoice</p><dl>'+lines.map(([k,x])=>'<dt>'+esc(k)+'</dt><dd>'+esc(x||'')+'</dd>').join('')+'</dl>'+support+'</html>');
  });
 }
 async function refreshRating(id,session){
@@ -538,7 +541,23 @@ async function uploadPhoto(input,old,portfolio=false){
  return {url:data.url,fileId:data.fileId,...(portfolio?{watermarked:true}:{})};
 }
 const partnerForm=z.object({name:text(100),email,phone,password:z.union([password,z.literal('')]).optional(),bio:opt(600),category:text(100),area:text(120),radius:z.coerce.number().min(1).max(50),years:z.coerce.number().int().min(0).max(80),lat,lng,
- days:z.array(z.enum(dayNames)).max(7),services:z.array(serviceDef).min(1).max(30),slots:z.array(slotDef).max(48),profilePhoto:photoData,portfolioPhotos:z.array(photoData).max(6).optional()});
+ days:z.array(z.enum(dayNames)).max(7),services:z.array(serviceDef).min(1).max(30),slots:z.array(slotDef).max(48),profilePhoto:photoData,portfolioPhotos:z.array(photoData).max(6).optional(),idProof:z.object({type:z.enum(identityProof.TYPES),data:z.string().max(identityProof.MAX_ENCODED+64)}).strict().nullable().optional()});
+let identityCleanupBusy=false,identityCleanupAgain=false;
+async function cleanIdentityProofs(){
+ if(!ENV.IMAGEKIT_PRIVATE_KEY)return;
+ if(identityCleanupBusy){identityCleanupAgain=true;return;}
+ identityCleanupBusy=true;
+ try{
+  const jobs=await col('identityProofCleanup').find({notBefore:{$lte:timeNow()}}).limit(20).toArray();
+  for(const job of jobs){
+   if(await artists().findOne({'identityProof.fileId':job._id},{projection:{_id:1}}))continue;
+   if(await identityProof.remove(job._id,ENV))await col('identityProofCleanup').deleteOne({_id:job._id});
+   else await col('identityProofCleanup').updateOne({_id:job._id},{$set:{notBefore:new Date(Date.now()+30*60000)}});
+  }
+ }catch{console.warn('Private ID proof cleanup will retry.');}
+ finally{identityCleanupBusy=false;if(identityCleanupAgain){identityCleanupAgain=false;setImmediate(cleanIdentityProofs);}}
+}
+const queueProofCleanup=(proof,notBefore,session)=>col('identityProofCleanup').updateOne({_id:proof.fileId},{$set:{notBefore}},{upsert:true,...(session?{session}:{})});
 async function savePartner(req,res,editing){
  const b=get(partnerForm,req.body), location=geo(b.lat,b.lng);
  ensure(puneBox(location),422,'The artist base location must be in the Pune service area.');
@@ -557,6 +576,13 @@ async function savePartner(req,res,editing){
  ensure(!collision,409,'An account already uses that email or phone.');
  const profilePhoto=b.profilePhoto===undefined?old?.profilePhoto||null:await uploadPhoto(b.profilePhoto,old?.profilePhoto);
  const portfolioPhotos=b.portfolioPhotos===undefined?old?.portfolioPhotos||[]:(await Promise.all(b.portfolioPhotos.map(x=>uploadPhoto(x,old?.portfolioPhotos?.find(y=>y.url===x),true)))).filter(Boolean);
+ // Undefined preserves the current document; null explicitly removes it.
+ const newProof=b.idProof?await identityProof.upload(b.idProof,partnerId,ENV):null;
+ if(newProof){
+  // Grace period keeps an interrupted upload recoverable, without racing the save.
+  try{await queueProofCleanup(newProof,new Date(Date.now()+60*60000));}
+  catch(error){await identityProof.remove(newProof.fileId,ENV);throw error;}
+ }
  const passwordHash=b.password?await bcrypt.hash(b.password,12):null;
  const accountId=old?.accountId||randomUUID();
  const fields={name:b.name,email:b.email,phone:b.phone,bio:b.bio,category:b.category,area:b.area,radius:b.radius,years:b.years,days:b.days,baseLocation:location,slots,profilePhoto,portfolioPhotos,services:b.services.map(([name,p,maxQuantity=1])=>({name,pricePaise:paise(p),maxQuantity,active:true}))};
@@ -566,16 +592,20 @@ async function savePartner(req,res,editing){
    ensure(category.matchedCount,422,'Choose an existing category.');
   }
   if(editing){
-   ensure(await lockArtist(partnerId,session),404,'Partner not found.');
-   await artists().updateOne({id:partnerId},{$set:change(fields)},{session});
+   const current=await lockArtist(partnerId,session);ensure(current,404,'Partner not found.');
+   if(b.idProof!==undefined&&current.identityProof)await queueProofCleanup(current.identityProof,timeNow(),session);
+   await artists().updateOne({id:partnerId},{$set:change({...fields,...(b.idProof!==undefined?{identityProof:newProof}:{})})},{session});
    await acct().updateOne({id:accountId},{$set:change({name:b.name,email:b.email,phone:b.phone,...(passwordHash?{passwordHash}:{})})},{session});
    if(passwordHash)await col('sessions').deleteMany({userId:accountId},{session});
   }else{
    await acct().insertOne(stamp({id:accountId,name:b.name,email:b.email,phone:b.phone,passwordHash,role:'partner',artistId:partnerId}),{session});
-   await artists().insertOne(stamp({id:partnerId,accountId,...fields,banned:false,featured:false,ratingAvg:0,ratingCount:0,leaveDates:[]}),{session});
+   await artists().insertOne(stamp({id:partnerId,accountId,...fields,...(newProof?{identityProof:newProof}:{}),banned:false,featured:false,ratingAvg:0,ratingCount:0,leaveDates:[]}),{session});
   }
+  if(newProof)await col('identityProofCleanup').deleteOne({_id:newProof.fileId},{session});
+  if(b.idProof!==undefined)await audit(req,newProof?'Saved partner ID proof':'Removed partner ID proof',partnerId,session);
   await audit(req,editing?'Updated partner':'Created partner',partnerId,session);
  });
+ if(b.idProof!==undefined)void cleanIdentityProofs();
  res.status(editing?200:201).json({ok:true,id:partnerId});
 }
 function installAdmin(){
@@ -589,6 +619,17 @@ function installAdmin(){
  });
  app.post('/api/admin/partners',auth('admin'),csrf,limit(20,60000),(req,res)=>savePartner(req,res,false));
  app.put('/api/admin/partners/:id',auth('admin'),csrf,limit(24,60000),(req,res)=>savePartner(req,res,true));
+ app.get('/api/admin/partners/:id/id-proof',auth('admin'),limit(30,60000),async(req,res)=>{
+  ensure(req.get('sec-fetch-site')!=='cross-site',403,'Open this document from your admin workspace.');
+  const artist=await artists().findOne({id:req.params.id},{projection:{identityProof:1}});
+  ensure(artist?.identityProof,404,'No ID proof document has been submitted.');
+  const proof=artist.identityProof,bytes=await identityProof.retrieve(proof,req.params.id,ENV);
+  await audit(req,'Viewed partner ID proof',req.params.id);
+  res.set({'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer',
+   'Content-Security-Policy':"sandbox; default-src 'none'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff',
+   'Content-Type':proof.mime,'Content-Disposition':(proof.mime==='application/pdf'?'attachment':'inline')+'; filename="partner-id-proof.'+identityProof.EXT[proof.mime]+'"'});
+  res.send(bytes);
+ });
  app.patch('/api/admin/partners/:id/featured',auth('admin'),csrf,async(req,res)=>{
   const {featured}=get(z.object({featured:z.boolean()}),req.body);
   await tx(async session=>{
@@ -749,7 +790,7 @@ function installNotifications(){
 
 async function indexes(){
  // Explicitly create collections before any transaction, including on Atlas.
- const list=['users','partners','bookings','categories','sessions','reviews','auditLogs','unservedPincodes','sequences','mailOutbox','notificationReceipts'];
+ const list=['users','partners','bookings','categories','sessions','reviews','auditLogs','unservedPincodes','sequences','mailOutbox','notificationReceipts','identityProofCleanup'];
  for(const name of list){
   try{await db.createCollection(name);}catch(e){if(e.code!==48)throw e;}
  }
@@ -837,6 +878,8 @@ async function start(){
  installContact(gmail,mailTransport);
  installAdmin();
  installNotifications();
+ void cleanIdentityProofs();
+ setInterval(cleanIdentityProofs,30*60000).unref();
  app.use('/api',(req,res)=>res.status(404).json({error:'This route does not exist.'}));
  app.use('/vendor/maplibre',express.static(path.join(__dirname,'node_modules','maplibre-gl','dist'),{fallthrough:false,maxAge:'1d'}));
  app.use('/vendor/leaflet',express.static(path.join(__dirname,'node_modules','leaflet','dist'),{fallthrough:false,maxAge:'1d'}));
