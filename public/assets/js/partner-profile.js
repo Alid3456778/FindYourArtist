@@ -54,7 +54,7 @@ const pageView=()=>{const a=artistBy(me?.artistId);return renderTemplate("partne
   s_1: esc(s[0]),
   s_2: money(s[1])
  })).join(''),
-  content_11: reviews.filter(r=>r.artist===a.name&&!r.hidden).map(r=>renderTemplate("partner-profile-pageview-item-4", {
+  content_11: reviews.filter(r=>r.artistId===a.id&&!r.hidden).map(r=>renderTemplate("partner-profile-pageview-item-4", {
   r_text_1: esc(r.text)
  })).join('')||renderTemplate("partner-profile-pageview-item-5"),
   leaveWidget_12: leaveWidget()

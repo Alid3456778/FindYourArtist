@@ -6,7 +6,7 @@ const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric
 const now=fmt.format(new Date()),nextDate=fmt.format(new Date(Date.now()+2*86400000));
 const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXukAAAAASUVORK5CYII=','base64');
 const artist={id:'artist-1',name:'Test Artist',category:'Makeup',area:'Pune',services:[['Makeup',1000,3],['Hair',600,1]],days:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],slotCount:1,lat:18.52,lng:73.86,radius:10,years:5,rating:5,reviews:1,featured:true,profilePhoto:'https://fya.test/gallery/portrait.png',portfolioPhotos:Array.from({length:6},(_,i)=>'https://fya.test/gallery/'+i+'.png')};
-const partnerCode='FYA-P-0123456789ABCDEF01234567';
+const partnerCode='FYAP-0001',partnerLegacyCode='FYA-P-0123456789ABCDEF01234567';
 const customer={id:'user-1',role:'customer',name:'Test Customer',phone:'+919999999990',email:'customer@example.test',address:'1 Test Lane'};
 const admin={id:'admin-1',role:'admin',name:'Test Admin',email:'admin@example.test'};
 const partner={id:'partner-1',role:'partner',artistId:artist.id,name:'Test Partner',email:'partner@example.test'};
@@ -14,6 +14,7 @@ const order={id:'FYA-00001042',userId:customer.id,artist:artist.id,artistPhoto:a
 const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
 (async()=>{
  let me=null,denied=false,errors=[],written=[],tiles=0,mapProvider='osm',checkoutAttempts=0, nearbyCalls=0, contactAttempts=0;
+ let pendingCancel=false,cancelRejected=false;
  const base='https://fya.test';const type={'.html':'text/html','.css':'text/css','.js':'application/javascript','.webp':'image/webp','.png':'image/png'};
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try{
@@ -35,7 +36,16 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
     const verb=r.request().method();let out={ok:true};
     if(verb!=='GET'){assert.equal(r.request().headers()['x-csrf-token'],'fixture-token');written.push({path:u.pathname,body:r.request().postDataJSON()});}
     if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='artists')await new Promise(resolve=>setTimeout(resolve,300));
-   if(u.pathname.endsWith('/state'))out={csrf:'fixture-token',me,mapProvider:{provider:mapProvider},artists:[((me?.role==='admin'&&u.searchParams.get('page')?.startsWith('admin-'))||(me?.role==='partner'&&u.searchParams.get('page')?.startsWith('partner-')))?{...artist,partnerCode}:artist],orders:me?[{...order,status:'Confirmed',canComplete:me.role==='partner'}]:[],users:me?.role==='admin'?[customer]:[],categories:['Makeup','Hair','Mehndi','Nails'].map(name=>({name,visible:true})),reviews:[],weeklySlots:{[artist.id]:slots},leaveDates:{},log:[]};
+   if(u.pathname.endsWith('/state'))out={csrf:'fixture-token',me,mapProvider:{provider:mapProvider},artists:[((me?.role==='admin'&&u.searchParams.get('page')?.startsWith('admin-'))||(me?.role==='partner'&&u.searchParams.get('page')?.startsWith('partner-')))?{...artist,partnerCode,...(me?.role==='admin'?{partnerLegacyCode}:{})}:artist],orders:me?[{...order,status:'Confirmed',canComplete:me.role==='partner'}]:[],users:me?.role==='admin'?[customer]:[],categories:['Makeup','Hair','Mehndi','Nails'].map(name=>({name,visible:true})),reviews:[],weeklySlots:{[artist.id]:slots},leaveDates:{},log:[]};
+    if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='admin-orders'&&me?.role==='admin'){
+     Object.assign(out.orders[0],pendingCancel?{cancelRequested:true,canRejectCancellation:true,cancelRequestedAt:new Date().toISOString(),confirmedAt:new Date(Date.now()-3600000).toISOString(),cancelReason:'Customer cancelled'}:{cancelRejected});
+    }
+    if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='partner-profile'&&me?.role==='partner')out.reviews=[
+     {artistId:artist.id,artist:'Previous artist name',text:'Review belongs to this artist',hidden:false},
+     {artistId:'another-id',artist:artist.name,text:'Review belongs to another artist',hidden:false},
+     {artistId:artist.id,artist:artist.name,text:'This review is hidden',hidden:true}
+    ];
+    if(u.pathname.endsWith('/reject-cancellation')){pendingCancel=false;cancelRejected=true;}
     if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='artists')out.artists=[
      artist,{...artist,id:'artist-2',name:'Second Artist'},
      {...artist,id:'artist-3',name:'Hair Artist',category:'Hair'},
@@ -271,6 +281,9 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await p.locator('#partnerSearch').fill(partnerCode.toLowerCase());
   await p.locator('#partnerDirectory').getByText('Test Artist',{exact:true}).waitFor();
   await p.locator('#partnerDirectory').getByText(partnerCode,{exact:true}).waitFor();
+  await p.locator('#partnerSearch').fill(partnerLegacyCode.toLowerCase());
+  await p.locator('#partnerDirectory').getByText(partnerCode,{exact:true}).waitFor();
+  assert.equal(await p.getByText(partnerLegacyCode,{exact:true}).count(),0);
   await p.locator('#partnerSearch').fill('no-such-partner');
   await p.locator('#partnerDirectory').getByText('No records to show.').waitFor();
   await p.locator('#partnerSearch').fill('');
@@ -279,6 +292,24 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   const savedPartner=written.find(x=>x.path==='/api/admin/partners/'+artist.id).body;assert.ok(Math.abs(savedPartner.lat-artist.lat)<.01);assert.ok(Math.abs(savedPartner.lng-artist.lng)<.01);const savedSlot=savedPartner.slots[0];
   assert.deepEqual([savedSlot.start,savedSlot.end],['12:00','13:05']);
 
+  pendingCancel=true;await go('admin-orders.html?id='+order.id);
+  const rejection=p.locator('[data-form="reject-cancellation"]');
+  await rejection.getByLabel('Reason for rejection').fill('Keep this appointment');
+  p.once('dialog',d=>d.dismiss());await rejection.getByRole('button',{name:'Reject cancellation'}).click();
+  assert.equal(written.filter(w=>w.path.endsWith('/reject-cancellation')).length,0);
+  p.once('dialog',d=>d.accept());await rejection.getByRole('button',{name:'Reject cancellation'}).click();
+  await p.getByText('Cancellation rejected. Booking remains confirmed.',{exact:true}).waitFor();
+  assert.deepEqual(written.find(w=>w.path.endsWith('/reject-cancellation')).body,{reason:'Keep this appointment'});
+  assert.equal(await p.getByRole('button',{name:'Issue refund'}).count(),0);
+  assert.equal(await p.locator('[data-form="reject-cancellation"]').count(),0);
+  // Choosing the current Confirmed status is also a deliberate reject action.
+  pendingCancel=true;cancelRejected=false;await go('admin-orders.html?id='+order.id);
+  const sameStatusForm=p.locator('[data-form="order-status"]');
+  await sameStatusForm.getByLabel('Reason for status change').fill('Reject second request');
+  p.once('dialog',d=>d.accept());await sameStatusForm.getByRole('button',{name:'Update status'}).click();
+  await p.getByText('Cancellation rejected. Booking remains confirmed.',{exact:true}).waitFor();
+  assert.deepEqual(written.filter(w=>w.path.endsWith('/reject-cancellation')).at(-1).body,{reason:'Reject second request'});
+  pendingCancel=false;cancelRejected=false;
   await go('admin-orders.html?id='+order.id);
   assert.deepEqual(await p.locator('[name=orderStatus] option').allTextContents(),['All','Confirmed','Completed','Cancelled']);
   await p.locator('#orderPanel .tag').filter({hasText:'Confirmed'}).waitFor();
@@ -299,7 +330,11 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await refundReq;
   assert.deepEqual(written.find(w=>w.path.endsWith('/refund')).body,{reason:'Cancelled service',amountPaise:6000});
   await logout();await go('login.html');await signIn(partner);
-  await p.waitForURL('**/partner-profile.html');await p.locator('.partner-code').getByText(partnerCode,{exact:true}).waitFor();await p.getByRole('button',{name:'Save days off'}).click();
+  await p.waitForURL('**/partner-profile.html');await p.locator('.partner-code').getByText(partnerCode,{exact:true}).waitFor();
+  await p.getByText('Review belongs to this artist',{exact:true}).waitFor();
+  assert.equal(await p.getByText('Review belongs to another artist',{exact:true}).count(),0);
+  assert.equal(await p.getByText('This review is hidden',{exact:true}).count(),0);
+  await p.getByRole('button',{name:'Save days off'}).click();
   await go('partner-orders.html');
   assert.equal(await p.getByRole('button',{name:'Cancel order',exact:true}).count(),0);
   await p.getByRole('button',{name:'Complete order'}).click();

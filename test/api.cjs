@@ -183,13 +183,16 @@ async function main(){
   assert.deepEqual((await admin(proofRoute)).data,png);
 
   const partnerCode=(await must(partner('/api/state?page=partner-profile'))).artists[0].partnerCode;
-  assert.match(partnerCode,/^FYA-P-[0-9A-F]{24}$/);
+  assert.match(partnerCode,/^FYAP-[0-9]{4,}$/);
+  assert.equal((await must(partner('/api/state?page=partner-profile'))).artists[0].partnerLegacyCode,undefined);
+  assert.match((await must(admin('/api/state?page=admin-partners'))).artists[0].partnerLegacyCode,/^FYA-P-[0-9A-F]{24}$/);
   assert.equal((await must(admin('/api/state?page=admin-partners'))).artists[0].partnerCode,partnerCode);
   assert.equal((await must(admin('/api/state?page=admin-partner-form&id='+id))).artists[0].partnerCode,partnerCode);
   for(const c of [guest,a,b,partner,admin]){
-   assert.equal((await must(c('/api/state?page=artist&id='+id))).artists[0].partnerCode,undefined);
-   assert.equal((await must(c('/api/state?page=artists'))).artists[0].partnerCode,undefined);
-   assert.equal((await must(c('/api/nearby?lat=18.52&lng=73.85'))).artists[0].partnerCode,undefined);
+   for(const route of ['/api/state?page=artist&id='+id,'/api/state?page=artists','/api/nearby?lat=18.52&lng=73.85']){
+    const card=(await must(c(route))).artists[0];
+    assert.equal(card.partnerCode,undefined);assert.equal(card.partnerLegacyCode,undefined);assert.equal(card.partnerNumber,undefined);
+   }
   }
 
   assert.equal((await must(guest('/api/nearby?lat=18.52&lng=73.85&pin=411038'))).artists.length,1);
@@ -271,6 +274,26 @@ async function main(){
   assert.match(storedProof.url,/find-your-artist-private-id-proofs/);
   assert.ok(storedProof.fileId);
   assert.doesNotMatch(JSON.stringify(storedProof),/data:image|PRIVATE-FIXTURE/);
+  // Old clean portfolio originals remain visible for authorized maintenance only.
+  const oldPortfolioPhoto={fileId:'fixture-legacy-portfolio',url:'https://ik.imagekit.io/fixture/find-your-artist/old.webp'},markedPortfolioPhoto={fileId:'fixture-marked-portfolio',url:'https://ik.imagekit.io/fixture/find-your-artist/marked.webp',watermarked:true};
+  const partnerCollection=connection.db.collection('partners');
+  const previousPortfolio=(await partnerCollection.findOne({id})).portfolioPhotos||[];
+  await partnerCollection.updateOne({id},{$set:{portfolioPhotos:[oldPortfolioPhoto,markedPortfolioPhoto]}});
+  try{
+   for(const [visitor,scope] of [[guest,'artist'],[a,'artist'],[owner,'book'],[partner,'artist'],[admin,'artist']]){
+    const card=(await must(visitor('/api/state?page='+scope+'&id='+id))).artists[0];
+    assert.deepEqual(card.portfolioPhotos,[markedPortfolioPhoto.url]);
+    assert.deepEqual(card.portfolioWatermarked,[markedPortfolioPhoto.url]);
+    assert.doesNotMatch(JSON.stringify(card),/old\.webp/);
+   }
+   const nearCard=(await must(guest('/api/nearby?lat=18.52&lng=73.85'))).artists[0];
+   assert.deepEqual(nearCard.portfolioPhotos,[markedPortfolioPhoto.url]);
+   for(const [staff,scope] of [[partner,'partner-profile'],[admin,'admin-partner-form']]){
+    const card=(await must(staff('/api/state?page='+scope+'&id='+id))).artists[0];
+    assert.deepEqual(card.portfolioPhotos,[oldPortfolioPhoto.url,markedPortfolioPhoto.url]);
+    assert.deepEqual(card.portfolioWatermarked,[markedPortfolioPhoto.url]);
+   }
+  }finally{await partnerCollection.updateOne({id},{$set:{portfolioPhotos:previousPortfolio}});}
   for(let i=0;i<30&&await connection.db.collection('identityProofCleanup').countDocuments({});i++)await sleep(100);
   assert.equal(await connection.db.collection('identityProofCleanup').countDocuments({}),0,'replaced proof cleanup must complete');
   const queue=connection.db.collection('mailOutbox');
@@ -330,19 +353,73 @@ async function main(){
   assert.equal((await ordersCol.findOne({id:bookingId})).status,'Confirmed');
   assert.ok(!(await must(owner(route))).slots.some(s=>s.id===slots[0].id),'reactivated appointment must reserve slot');
 
-  // Partner can mark the service complete the same day, not only at midnight.
+  // Keeping Confirmed can reject a customer cancellation without a refund.
+  await must(owner(base+'/cancel',{}));
+  const firstRequest=await ordersCol.findOne({id:bookingId});
+  assert.ok(firstRequest.cancelRequestedAt);
+  await fail(owner(base+'/reject-cancellation',{reason:'Not authorized'}),403);
+  await fail(partner(base+'/reject-cancellation',{reason:'Not authorized'}),403);
+  assert.equal((await must(admin('/api/state?page=admin-orders&id='+bookingId))).orders.find(o=>o.id===bookingId).canRejectCancellation,true);
+  await must(admin(base+'/status',{status:'Confirmed',reason:'Keep confirmed appointment'}));
+  let rejected=await ordersCol.findOne({id:bookingId});
+  assert.equal(rejected.status,'Confirmed');
+  assert.equal(rejected.cancelRequestedAt,undefined);assert.equal(rejected.refundStatus,undefined);
+  assert.equal(rejected.refundIntent,undefined);assert.ok(rejected.cancelRejectedAt instanceof Date);
+  await fail(admin(base+'/refund',{reason:'Stale cancellation request',amountPaise:25000,expectedCancelRequestedAt:firstRequest.cancelRequestedAt.toISOString()}),409);
+  assert.equal((await ordersCol.findOne({id:bookingId})).refundIntent,undefined);
+  // A new request may be reviewed independently, and the dedicated reject action
+  // unblocks completion of a service that has started.
+  await must(owner(base+'/cancel',{}));
   const started=new Date(Date.now()-60000),todayKey=dayNow;
   await ordersCol.updateOne({id:bookingId},{$set:{dateKey:todayKey,startAt:started,endAt:new Date(Date.now()+60000)}});
-  await ordersCol.updateOne({id:bookingId},{$set:{cancelRequestedAt:new Date()}});
   await fail(partner(base+'/status',{status:'Completed',balanceReceived:true}),409);
-  await ordersCol.updateOne({id:bookingId},{$unset:{cancelRequestedAt:''}});
+  await must(admin(base+'/reject-cancellation',{reason:'Service is going ahead'}));
+  await fail(admin(base+'/reject-cancellation',{reason:'No active request'}),409);
   const eligible=(await must(partner('/api/state?page=partner-order&id='+bookingId))).orders.find(o=>o.id===bookingId);
-  assert.equal(eligible.canComplete,true);
+  assert.equal(eligible.canComplete,true);assert.equal(eligible.cancelRequested,false);
   await must(partner(base+'/status',{status:'Completed',balanceReceived:true}));
   let completed=(await must(owner('/api/state?page=booking&id='+bookingId))).orders.find(o=>o.id===bookingId);
   assert.equal(completed.status,'Completed');assert.equal(completed.balanceRemaining,0);
+  assert.equal((await ordersCol.findOne({id:bookingId})).balancePaidSource,'partner-completion');
+  // Reopening a mistaken partner completion clears its attached offline claim.
+  await must(admin(base+'/status',{status:'Confirmed',reason:'Partner completed by mistake'}));
+  let reopened=await ordersCol.findOne({id:bookingId});
+  assert.equal(reopened.completedAt,undefined);assert.equal(reopened.balancePaidAt,undefined);
+  assert.equal(reopened.balancePaidSource,undefined);assert.equal(reopened.paymentStatus,original.paymentStatus);
+  assert.equal(reopened.razorpayPaymentId,original.razorpayPaymentId);
+  assert.equal((await must(owner('/api/state?page=booking&id='+bookingId))).orders.find(o=>o.id===bookingId).balanceRemaining,(original.totalPaise-original.advancePaise)/100);
+  // Historical partner completion claims can be recognized by their timestamps.
+  await must(partner(base+'/status',{status:'Completed',balanceReceived:true}));
+  await ordersCol.updateOne({id:bookingId},{$unset:{balancePaidSource:''}});
+  await must(admin(base+'/status',{status:'Confirmed',reason:'Correct historical completion'}));
+  assert.equal((await ordersCol.findOne({id:bookingId})).balancePaidAt,undefined);
+  // An independent admin receipt is not undone by a status correction.
+  await must(admin(base+'/status',{status:'Completed',reason:'Service marked complete'}));
+  await must(admin(base+'/balance',{}));
+  const separate=await ordersCol.findOne({id:bookingId});
+  assert.equal(separate.balancePaidSource,'admin-recorded');
+  await must(admin(base+'/status',{status:'Confirmed',reason:'Correct appointment status only'}));
+  reopened=await ordersCol.findOne({id:bookingId});
+  assert.deepEqual(reopened.balancePaidAt,separate.balancePaidAt);
+  await must(partner(base+'/status',{status:'Completed',balanceReceived:true}));
+  assert.equal((await ordersCol.findOne({id:bookingId})).balancePaidSource,'admin-recorded');
+  const auditRows=await connection.db.collection('auditLogs').find({target:bookingId}).toArray();
+  assert.ok(auditRows.some(x=>x.action.includes('Cleared partner completion balance claim')));
+  assert.ok(auditRows.some(x=>x.action.includes('Rejected customer cancellation')));
   await ordersCol.updateOne({id:bookingId},{$set:{dateKey:date,startAt:original.startAt,endAt:original.endAt}});
   await must(owner(base+'/review',{rating:5,text:'Good service'}));await fail(owner(base+'/review',{rating:5,text:'Duplicate'}),409);
+  const reviewDocs=connection.db.collection('reviews');
+  const otherReview={id:'fixture-other',bookingId:'fixture-other-booking',artistId:'fixture-other-artist',artistName:'Other Artist',name:'Other Customer',rating:5,text:'Not this artist',hidden:false,createdAt:new Date()};
+  const hiddenReview={...otherReview,id:'fixture-hidden',bookingId:'fixture-hidden-booking',artistId:id,text:'Hidden review',hidden:true};
+  await reviewDocs.insertMany([otherReview,hiddenReview]);
+  try{
+   const ownReviews=(await must(partner('/api/state?page=partner-profile'))).reviews;
+   assert.deepEqual(ownReviews.map(r=>r.text),['Good service']);
+   assert.equal(ownReviews[0].artistId,id);
+   assert.equal(Object.hasOwn(ownReviews[0],'userId'),false);
+   assert.ok(!JSON.stringify(ownReviews).includes(body.phone));
+   assert.equal((await must(owner('/api/state?page=partner-profile'))).reviews,undefined);
+  }finally{await reviewDocs.deleteMany({id:{$in:['fixture-other','fixture-hidden']}});}
   const abandoned=await must(owner('/api/bookings',{...body,slotId:slots[1].id}));
   await fail(admin('/api/bookings/'+abandoned.bookingId+'/status',{status:'Confirmed',reason:'Unpaid checkout'}),404);
   const abandonPath='/api/bookings/'+abandoned.bookingId+'/abandon';
@@ -364,6 +441,9 @@ async function main(){
   await fail(admin(nextPath+'/approve-cancellation',{}),409);
   assert.equal((await must(admin(nextPath+'/refund',{reason:'Reviewed customer request',amountPaise:25000}))).status,'Cancelled');
   await fail(admin(nextPath+'/status',{status:'Confirmed',reason:'Cannot reopen refund'}),409);
+  const refundStarted=await ordersCol.findOne({id:next.bookingId});
+  await fail(admin(nextPath+'/reject-cancellation',{reason:'Cannot reject an initiated refund'}),409);
+  assert.deepEqual((await ordersCol.findOne({id:next.bookingId})).refundIntent,refundStarted.refundIntent);
   assert.ok((await must(owner(route))).slots.some(s=>s.id===slots[1].id));
   const aged=await must(stranger('/api/bookings',{...body,slotId:slots[1].id,service:'Styling'}));
   await signBooking(stranger,aged);

@@ -63,10 +63,22 @@
 
 <template id="admin-orders-showorder-item-4"><p class="notice">Refund status: {{content_1}}</p></template>
 
+<template id="admin-orders-rejection-notice"><p class="notice">Cancellation rejected. This order stays active without a refund.</p></template>
+
+<template id="admin-orders-reject-cancellation"><hr class="divider">
+  <div class="panel stack">
+    <h3>Reject cancellation request</h3>
+    <p class="muted">Keep the appointment confirmed. This closes the request without issuing a refund and lets the partner complete the job.</p>
+    <form class="form" data-form="reject-cancellation" data-id="{{o_id_1}}">
+      <label>Reason for rejection<textarea name="rejectReason" required minlength="3" maxlength="280"></textarea></label>
+      <div><button class="btn" type="submit">Reject cancellation</button></div>
+    </form>
+  </div></template>
+
 <template id="admin-orders-status-form"><hr class="divider">
   <div class="panel stack">
     <h3>Change order status</h3>
-    <p class="muted">Change the appointment status only. This does not issue a refund or record any payment. Cancelling releases the appointment slot.</p>
+    <p class="muted">Changing status does not issue a refund or collect money. Cancelling releases the appointment slot. {{balance_note}}</p>
     <form class="form" data-form="order-status" data-id="{{o_id_1}}">
       {{statusControl_2}}
       <label>Reason for status change<textarea name="statusReason" required minlength="3" maxlength="280"></textarea></label>
@@ -88,7 +100,7 @@
   <div class="service-breakdown">{{item_details}}{{surcharge_details}}</div></div>
   <div class="panel">
   <h3>Payment</h3>
-  <p>Status: {{o_paymentStatus_Pending_17}}<br>Total: {{o_total_18}}<br>Advance paid: {{advancePaid_o_19}}<br>Balance remaining: {{balanceRemaining_o_20}}{{content_21}}</p></div></div>{{content_22}}{{statusForm_24}}{{refundReview_o_23}}</template>
+  <p>Status: {{o_paymentStatus_Pending_17}}<br>Total: {{o_total_18}}<br>Advance paid: {{advancePaid_o_19}}<br>Balance remaining: {{balanceRemaining_o_20}}{{content_21}}</p></div></div>{{content_22}}{{rejectCancellation_25}}{{statusForm_24}}{{refundReview_o_23}}</template>
 
 <template id="admin-orders-boot-intro">
 <div class="intro">

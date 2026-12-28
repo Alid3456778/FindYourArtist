@@ -67,7 +67,7 @@ function directory(heads,rows,isPartner){
 }
 let partnerSearch='';
 const partnerDirectory=()=>directory(['Artist','Category','Base area','Status','Total earnings','Orders','Action'],
-artists.filter(a=>[a.name,a.partnerCode].some(v=>String(v||'').toLowerCase().includes(partnerSearch.toLowerCase().trim()))).map(a=>({
+artists.filter(a=>[a.name,a.partnerCode,a.partnerLegacyCode].some(v=>String(v||'').toLowerCase().includes(partnerSearch.toLowerCase().trim()))).map(a=>({
  name:a.name,partnerCode:a.partnerCode,
  cells:[['Category',esc(a.category)],['Base area',esc(a.area)],['Status',status(availabilityStatus(a))],['Total earnings',renderTemplate("admin-partners-pageview-item", {
   partnerIncome_a_id_1: money(partnerIncome(a.id))

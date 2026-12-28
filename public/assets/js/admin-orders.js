@@ -26,6 +26,7 @@ const pageView=()=>renderTemplate("admin-orders-pageview-intro")+renderTemplate(
 function renderAdminOrders(){const k=$('[name=orderStatus]',main).value, s=$('[name=orderQuery]',main).value.trim().toLowerCase();$('#adminRows').innerHTML=table(adminOrderHeads,bookingRows(orders.filter(o=>(k==='All'||adminOrderStatus(o.status)===k)&&[o.id,o.name,o.service].join(' ').toLowerCase().includes(s))));}
 const staffDateTime=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
 function refundReview(o){
+ if(o.cancelRejected&&!o.cancelRequestedAt&&['Confirmed','Completed'].includes(o.status))return renderTemplate("admin-orders-rejection-notice");
  const requestedAt=o.cancelRequestedAt||o.cancelledAt;
  const confirmed=new Date(o.confirmedAt||0),cancelled=new Date(requestedAt||0),hours=(+cancelled-+confirmed)/3600000;
  const max=Math.max(0,advancePaid(o)-(o.refundAmount||0));
@@ -84,8 +85,10 @@ function showOrder(id){
   refundReview_o_23: refundReview(o),
   statusForm_24: renderTemplate("admin-orders-status-form", {
    o_id_1: esc(o.id),
-   statusControl_2: select('Order status','newOrderStatus',bookingStatuses,o.status)
-  })
+   statusControl_2: select('Order status','newOrderStatus',bookingStatuses,o.status),
+   balance_note: o.balanceResetOnReopen?'Reopening this order as Confirmed clears the balance claim made during partner completion.':o.balance?'The separately recorded balance is retained.':''
+  }),
+  rejectCancellation_25: o.canRejectCancellation?renderTemplate("admin-orders-reject-cancellation",{o_id_1:esc(o.id)}):''
  });
  p.scrollIntoView({block:'nearest'});
 }
@@ -101,12 +104,30 @@ async function perform(e){
 }
 async function submit(f){
  const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
+ if(f.dataset.form==='reject-cancellation'){
+  const order=orders.find(o=>o.id===f.dataset.id);
+  if(!order?.canRejectCancellation)throw Error('This cancellation request cannot be rejected.');
+  if(confirm('Reject this cancellation and keep the appointment confirmed? No refund will be issued.')){
+   await api('/bookings/'+encodeURIComponent(order.id)+'/reject-cancellation','POST',{reason:v('rejectReason')});
+   await reloadState('Cancellation rejected. Booking remains confirmed.');
+  }
+  return;
+ }
  if(f.dataset.form==='order-status'){
   const order=orders.find(o=>o.id===f.dataset.id),next=v('newOrderStatus');
   if(!order||!bookingStatuses.includes(next))throw Error('Choose a valid order status.');
-  if(order.status===next){toast('That is already the order status.');return;}
-  const prompt=next==='Cancelled'?'Cancel this order and release the slot? No refund is issued by this action.':`Change this order to ${next}? This changes only the order status and does not record a payment.`;
-  if(confirm(prompt)){
+  if(order.status===next){
+   if(next==='Confirmed'&&order.canRejectCancellation){
+    if(confirm('Reject this cancellation and keep the appointment confirmed? No refund will be issued.')){
+     await api('/bookings/'+encodeURIComponent(order.id)+'/reject-cancellation','POST',{reason:v('statusReason')});
+     await reloadState('Cancellation rejected. Booking remains confirmed.');
+    }
+   }else toast('That is already the order status.');
+   return;
+  }
+  const prompt=next==='Cancelled'?'Cancel this order and release the slot? No refund is issued by this action.':next==='Confirmed'&&order.balanceResetOnReopen?'Reopen this order and clear the offline balance claim made during partner completion? Verified online payments are unchanged.':`Change this order to ${next}? This does not issue a refund or collect money.`;
+  const rejectNote=next!=='Cancelled'&&order.cancelRequestedAt?' The pending customer cancellation will be rejected.':'';
+  if(confirm(prompt+rejectNote)){
    await api('/bookings/'+encodeURIComponent(order.id)+'/status','POST',{status:next,reason:v('statusReason')});
    await reloadState('Order status updated to '+next+'.');
   }
@@ -115,7 +136,9 @@ async function submit(f){
  if(f.dataset.form==='refund'){
   const amount=Number(v('refundAmount')),amountPaise=Math.round(amount*100);
   if(!Number.isSafeInteger(amountPaise)||amountPaise<1)throw Error('Enter a valid refund amount.');
-  if(confirm('Issue a '+money(amount)+' refund through Razorpay?')){await api('/bookings/'+encodeURIComponent(f.dataset.id)+'/refund','POST',{reason:v('reason'),amountPaise});await reloadState('Refund requested.');}
+  const order=orders.find(o=>o.id===f.dataset.id);
+  if(!order)throw Error('Order not found. Reload and review it again.');
+  if(confirm('Issue a '+money(amount)+' refund through Razorpay?')){await api('/bookings/'+encodeURIComponent(f.dataset.id)+'/refund','POST',{reason:v('reason'),amountPaise,...(order.cancelRequestedAt?{expectedCancelRequestedAt:order.cancelRequestedAt}:{})});await reloadState('Refund requested.');}
   return;
  }
 }

@@ -55,4 +55,5 @@ for(const p of source.filter(p=>p.endsWith('.html'))){
   assert.ok(js.includes('"'+id+'"')||js.includes("'"+id+"'")||js.includes("'#"+id+"'"),p+' contains unreferenced template '+id);
  }
 }
+assert.ok(fs.statSync(path.join(assets,'images/hero.webp')).size<=200*1024,'Homepage hero exceeded the 200 KiB loading budget.');
 console.log('PASS: '+actual.length+' current bundled images, valid WebP signatures, and no unreferenced named page templates.');

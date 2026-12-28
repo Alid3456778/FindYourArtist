@@ -2,8 +2,8 @@ Find Your Artist | Image credits
 
 Current site artwork: user-supplied hero image, category cards and icons,
 brand logo and separate portfolio watermark.
-The supplied hero was converted to lossless WebP with its visible pixels
-and dimensions preserved.
+The supplied hero is compressed as WebP at its original dimensions for
+faster loading; image composition and artwork are unchanged.
 
 team.webp — Professional Makeup Artist Tools and Brushes, Julia Filirovska
 https://www.pexels.com/photo/professional-makeup-artist-tools-and-brushes-37377913/

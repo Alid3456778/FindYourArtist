@@ -56,6 +56,36 @@ const mongoose=require('mongoose'),bcrypt=require('bcryptjs');
    await customerPage.locator('.mobile a[href="bookings.html"]').click();await customerPage.waitForURL('**/bookings.html');await customerPage.locator('main h1').waitFor();await customerPage.waitForTimeout(600);assert.equal((await get(alice)).unreadCount,0);assert.equal(await customerPage.locator('.mobile .notification-count').count(),0);
 
   }
+  // More unread events than an API page: exact distinct-order count, bounded
+  // recent data, and targeted reading must work even for an older order
+  // outside the unread page. Also preserve cross-role isolation.
+  await users.insertOne(record('busy','customer','+919999999006'));
+  const busy=await login('busy'),many=Array.from({length:130},(_,i)=>make('FYA-'+String(3000+i).padStart(8,'0'),'busy','artist-2','Confirmed',new Date()));
+  await bookings.insertMany(many);
+  const bstate=await get(busy);
+  assert.equal(bstate.unreadCount,130);assert.equal(bstate.unread.length,100);assert.equal(bstate.items.length,12);assert.equal(bstate.pending.length,4);
+  const notInPage=many.find(b=>!bstate.unread.some(e=>e.bookingId===b.id));
+  assert.ok(notInPage);
+  assert.deepEqual((await busy('/api/notifications/read',{bookingIds:['FYA-00000201']})).ids,[]);
+  assert.equal((await busy('/api/notifications/read',{bookingIds:[notInPage.id]})).ids.length,1);
+  assert.equal((await get(busy)).unreadCount,129);
+  const beforeClaim=await get(busy),claimId=beforeClaim.pending[0].id;
+  assert.equal((await busy('/api/notifications/claim',{ids:[claimId]})).items.length,1);
+  assert.equal((await get(busy)).pending.some(e=>e.id===claimId),false);
+  assert.equal((await get(busy)).unreadCount,129);
+  assert.equal((await get(admin)).unreadCount>=130,true,'admin read state remains independent');
+  const index=db.collection('bookingNotificationIndex');
+  assert.equal(await index.countDocuments({userId:'busy'}),130);
+  // A record completion correction removes the obsolete completed event
+  // while retaining the existing confirmation ID and adding a status event.
+  const changed=new Date();
+  await bookings.updateOne({id:many[0].id},{$set:{status:'Completed',completedAt:changed,statusChangedAt:changed,updatedAt:changed}});
+  assert.equal((await get(busy)).items.some(e=>e.bookingId===many[0].id&&e.kind==='complete'),true);
+  const corrected=new Date();
+  await bookings.updateOne({id:many[0].id},{$set:{status:'Confirmed',statusChangedAt:corrected,updatedAt:corrected},$unset:{completedAt:''}});
+  const correction=await get(busy);
+  assert.equal(correction.items.some(e=>e.bookingId===many[0].id&&e.kind==='status_Confirmed'),true);
+  assert.equal(correction.items.some(e=>e.bookingId===many[0].id&&e.kind==='complete'),false);
   console.log('Notification tests passed (ownership, paid-only events, stable unread, atomic toast claim, role checks, and browser read flow).');
  }finally{await browser?.close();if(server&&server.exitCode===null){const exited=new Promise(r=>server.once('exit',r));server.kill('SIGTERM');await exited;}await mongoose.disconnect();await set?.stop();if(process.exitCode)console.error(logs);}
 })().catch(e=>{console.error(e);process.exitCode=1});
