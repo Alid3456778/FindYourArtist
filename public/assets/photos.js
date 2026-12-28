@@ -17,13 +17,13 @@ const previews=(p,imgs,marked=[])=>[
   mark_5: marked.includes(x)?'portfolio-watermarked':'portfolio-watermark-fallback'
  })).join(''):renderTemplate("admin-partner-form-photos-previews-4")
 ];
-function markup(a){
+function initialize(root,a){
+ const form=root.querySelector('[data-fya-photos]');if(!form)return;
  const p=sourceOk(a?.profilePhoto)?a.profilePhoto:'',g=Array.isArray(a?.portfolioPhotos)?a.portfolioPhotos.filter(sourceOk).slice(0,limit):[];
- const [av,ga]=previews(p,g,Array.isArray(a?.portfolioWatermarked)?a.portfolioWatermarked:[]);
- return renderTemplate("admin-partner-form-photos-markup", {
-  av_1: av,
-  ga_2: ga
- });
+ const [avatar,gallery]=previews(p,g,Array.isArray(a?.portfolioWatermarked)?a.portfolioWatermarked:[]);
+ form.querySelector('[data-photo-avatar]').innerHTML=avatar;
+ form.querySelector('[data-photo-gallery]').innerHTML=gallery;
+ bind(root);
 }
 async function compress(file,max){
  if(!allowed.includes(file.type)||file.size>12*1024*1024)throw Error('Choose a JPG, PNG or WebP image up to 12 MB.');
@@ -77,6 +77,6 @@ function data(root){
  bind(root);const v=states.get(root.querySelector('[data-fya-photos]'));if(v?.busy)throw Error('Wait for the photos to finish preparing.');
  return {profilePhoto:v?.profilePhoto||'',portfolioPhotos:[...(v?.portfolioPhotos||[])]};
 }
-window.FYAPhotos=Object.freeze({markup,bind,data,isImage});
+window.FYAPhotos=Object.freeze({initialize,bind,data,isImage});
 })();
 

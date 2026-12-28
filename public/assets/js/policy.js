@@ -7,16 +7,11 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("policy-pageview-intro")+renderTemplate("policy-pageview");
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
  const [act]=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
-}
-
-function render(){
- main.innerHTML=pageView();
 }
 
 main.addEventListener('click',e=>{
@@ -27,12 +22,9 @@ main.addEventListener('click',e=>{
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
 
 async function boot(){
- try{
-  await refresh();
-  main.removeAttribute('aria-busy');
-  renderShell();render();
-  if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
-
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("policy-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ // The page text is in the HTML; the server is only asked who is signed in.
+ try{await refresh();}catch(error){console.warn(error.message);}
+ renderShell();
+ if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 boot();

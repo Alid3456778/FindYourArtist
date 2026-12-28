@@ -16,12 +16,11 @@ const bookingRows=(items=orders,context='admin')=>items.map(o=>[context==='partn
   o_customer_address_1: esc(o.customer.address)
  }):''
  }):'Hidden until confirmed'):esc(o.name),esc(o.service),esc(o.date+' · '+o.time),money(o.total),...(context==='admin'?[money(advancePaid(o)),money(balanceRemaining(o))]:[]),status(context==='admin'?adminOrderStatus(o.status):o.status),...(context==='admin'?[renderTemplate("admin-orders-bookingrows-3", {
-  content_1: action('Details','order:'+o.id),
-  content_2: o.status==='Completed'&&!o.balance?action('Record balance','balance:'+o.id):''
+  content_1: renderTemplate("admin-orders-button-details",{action:esc('order:'+o.id)}),
+  content_2: o.status==='Completed'&&!o.balance?renderTemplate("admin-orders-button-record-balance",{action:esc('balance:'+o.id)}):''
  })]:[])]);
-const pageView=()=>renderTemplate("admin-orders-pageview-intro")+renderTemplate("admin-orders-pageview", {
-  content_1: select('Status','orderStatus',['All',...adminStatuses],'All'),
-  content_2: esc('')
+const pageView=()=>bindPage({
+  "order-query": esc('')
  });
 function renderAdminOrders(){const k=$('[name=orderStatus]',main).value, s=$('[name=orderQuery]',main).value.trim().toLowerCase();$('#adminRows').innerHTML=table(adminOrderHeads,bookingRows(orders.filter(o=>(k==='All'||adminOrderStatus(o.status)===k)&&[o.id,o.name,o.service].join(' ').toLowerCase().includes(s))));}
 const staffDateTime=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
@@ -34,10 +33,10 @@ function refundReview(o){
  const share=isTimed?(hours<48?100:hours<168?50:0):null;
  const suggestion=share===null?null:Math.max(0,Math.floor(Math.round(advancePaid(o)*100)*share/100)/100-(o.refundAmount||0));
  if(['Confirmed','Cancelled'].includes(o.status)&&o.cancelRequestedAt&&o.refundStatus!=='Not due'&&share===0)return renderTemplate("admin-orders-refundreview", {
-  content_1: action('Approve cancellation without refund','approve-cancellation:'+o.id)
+  content_1: renderTemplate("admin-orders-button-approve-cancellation-without-refund",{action:esc('approve-cancellation:'+o.id)})
  });
  if(o.refundStatus==='Requested')return renderTemplate("admin-orders-refundreview-2", {
-  content_1: action('Retry this refund','retry-refund:'+o.id)
+  content_1: renderTemplate("admin-orders-button-retry-this-refund",{action:esc('retry-refund:'+o.id)})
  });
  const hint=share===null?'Review the cancellation before entering a refund amount.':share===0?'The customer-cancellation policy gives no refund for this window.':`The policy calls for ${share}% of the advance. Review the suggested amount before issuing it.`;
  return (o.confirmedAt||o.cancelledAt?renderTemplate("admin-orders-refundreview-3", {
@@ -149,7 +148,9 @@ if(name==='orderStatus')renderAdminOrders();
 main.addEventListener('input',e=>{if(e.target.name==='orderQuery')renderAdminOrders();});
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
+ $('[name=orderStatus]').value='All';
+ const panel=$('#orderPanel');panel.hidden=true;panel.replaceChildren();
  renderAdminOrders();
 }
 async function reloadState(msg){
@@ -174,9 +175,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-orders-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-orders-boot-intro"));return;}
   renderShell();render();
   if(q.get('id'))showOrder(bookingId(q.get('id')));
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-orders-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-orders-boot-intro-3")+renderTemplate("admin-orders-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

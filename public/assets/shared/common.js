@@ -65,7 +65,6 @@ const table=(heads,rows)=>`<div class="scroll"><table><thead><tr>${heads.map(h=>
 const field=(label,name,type='text',v='',attrs='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(v)}" ${attrs}></label>`;
 const select=(label,name,options,v)=>`<label>${label}<select name="${name}">${options.map(o=>Array.isArray(o)?`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`:`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
 const artistLink=(a,p='artist')=>p+'.html?id='+encodeURIComponent(a.id);
-const sections={admin:[['admin-dashboard','Dashboard'],['admin-partners','Partners'],['admin-categories','Categories'],['admin-orders','Orders'],['admin-users','Customers'],['admin-reviews','Reviews']],partner:[['partner-orders','Orders'],['partner-schedule','Schedule'],['partner-profile','Profile']]};
 const role=page.startsWith('admin-')?'admin':page.startsWith('partner-')?'partner':'public';
 const active={'admin-partner-form':'admin-partners','admin-slots':'admin-partners','partner-order':'partner-orders',artist:'artists',book:'artists',booking:'bookings'}[page]||page;
 const symbols={
@@ -86,19 +85,22 @@ const symbols={
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 };
 const icon=name=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${symbols[name]||symbols.sparkle}</svg>`;
-const navLink=([key,lab],withIcon=false)=>`<a href="${key}.html" ${active===key?'aria-current="page"':''}>${withIcon?icon({index:'home',artists:'artists',bookings:'calendar',account:'profile'}[key]):''}<span>${lab}</span></a>`;
-const logo=`<a class="brand" href="index.html"><img src="assets/brand-mark.webp" alt="" width="206" height="177"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>`;
 const profileRoute=(account=me)=>({admin:'admin-profile',partner:'partner-profile',customer:'account'})[account?.role]||'account';
 const isInternal=role!=='public';
 document.body.classList.toggle('internal',isInternal);
 function renderShell(){
-$('#header').className='top';
-$('#header').innerHTML=`<div class="wrap">${logo}${isInternal?`<span class="tag">${role==='admin'?'Admin':'Partner'}</span>`:`<nav class="nav" aria-label="Main">${[['index','Home'],['artists','Artists'],['about','About'],['contact','Contact'],['bookings','Bookings']].map(k=>navLink(k)).join('')}</nav>`}${me?`<div class="header-account">${btn(icon('profile')+' Profile',profileRoute()+'.html','header-profile')}${action('Sign out','logout')}</div>`:btn('Sign in','login.html','header-signin')}</div>`;
-if(isInternal&&!$('#layout .side')){$('#layout').className='console';const sidebar=document.createElement('nav');sidebar.className='side';sidebar.setAttribute('aria-label',role+' pages');sidebar.innerHTML=`<div class="eyebrow">${role} workspace</div>${sections[role].map(k=>navLink(k)).join('')}`;$('#layout').prepend(sidebar);main.className='workspace'}else if(!isInternal){
- const narrow=['login','register','booking','account','404'].includes(page);main.className=(narrow?'narrow':'wrap')+' '+(page==='index'?'':'pad');
-}
+ // All fixed navigation lives in the common HTML, copied into each page.
+ // Only account-specific visibility, route and notifications need JavaScript.
+ for(const el of $$('[data-auth-guest]'))el.hidden=!!me;
+ for(const el of $$('[data-auth-member]'))el.hidden=!me;
+ for(const link of $$('[data-profile-link]')){
+  const route=me?profileRoute():'account';
+  link.href=route+'.html';
+  if(link.closest('.mobile')){if(active===route)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+ }
  renderFooter();
  startNotifications();
+ document.body.dataset.sessionReady="true";
 }
 const adminStatuses=bookingStatuses;
 const adminOrderStatus=s=>s;
@@ -193,4 +195,53 @@ function serviceBreakdown(o, templateId){
   service_name:esc(i.name),quantity:i.quantity??1,
   unit_price:money(i.unitPrice??i.price),line_total:money(i.lineTotal??Number(i.price)*(i.quantity??1))
  })).join('');
+}
+
+// Page HTML contains the fixed layout. These small bindings update only the
+// marked data locations. No page is rebuilt, and no extra network request is made.
+// HTML supplied here must come from renderTemplate(), esc(), or trusted UI helpers.
+const pageContent=document.getElementById('page-content');
+const pageMessage=document.getElementById('page-message');
+const pageSlots=new Map();
+const pageAttributes=[];
+if(pageContent){
+ const comments=document.createTreeWalker(pageContent,NodeFilter.SHOW_COMMENT);
+ for(let marker=comments.nextNode();marker;marker=comments.nextNode()){
+  const key=/^\s*bind:([\w-]+)\s*$/.exec(marker.data)?.[1];
+  if(key){if(pageSlots.has(key))throw Error('Duplicate page binding: '+key);pageSlots.set(key,{marker,nodes:[]});}
+ }
+ for(const el of pageContent.querySelectorAll('*')){
+  for(const {name,value} of el.attributes){
+   if(name.startsWith('data-bind-'))pageAttributes.push({el,attribute:name.slice(10),key:value});
+  }
+ }
+}
+const attributeDecoder=document.createElement('textarea');
+const decodeAttribute=value=>{attributeDecoder.innerHTML=String(value??'');return attributeDecoder.value;};
+function bindPage(values={}){
+ if(!pageContent||!pageMessage)throw Error('Missing editable page layout.');
+ const get=key=>{if(!Object.hasOwn(values,key))throw Error('Missing page data: '+key);return String(values[key]??'');};
+ for(const [key,slot] of pageSlots){
+  const value=get(key);
+  for(const node of slot.nodes)node.remove();
+  const fragment=document.createElement('template');fragment.innerHTML=value;
+  slot.nodes=[...fragment.content.childNodes];
+  slot.marker.before(fragment.content);
+ }
+ for(const {el,attribute,key} of pageAttributes){
+  if(attribute==='html'){el.innerHTML=get(key);continue;}
+  const value=decodeAttribute(get(key));
+  if(attribute==='value'){
+   el.defaultValue=value;
+   el.value=value;
+  }else el.setAttribute(attribute,value);
+ }
+ pageMessage.replaceChildren();pageMessage.hidden=true;pageContent.hidden=false;
+ return true;
+}
+function showPageMessage(html){
+ if(pageContent)pageContent.hidden=true;
+ if(!pageMessage)throw Error('Missing page message container.');
+ pageMessage.innerHTML=html;pageMessage.hidden=false;
+ return false;
 }

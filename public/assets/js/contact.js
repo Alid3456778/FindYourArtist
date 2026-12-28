@@ -7,12 +7,6 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("contact-pageview-intro")+renderTemplate("contact-pageview", {
-  profile_name_1: esc(profile.name),
-  profile_email_2: esc(profile.email),
-  icon_email_3: icon('email'),
-  contactChannels_4: contactChannels()
- });
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
@@ -31,10 +25,6 @@ async function submit(f){
  }
 }
 
-function render(){
- main.innerHTML=pageView();
-}
-
 main.addEventListener('click',e=>{
  const preview=e.target.closest('[data-preview-photo]');
  if(preview){showPhoto(preview);return;}
@@ -48,11 +38,10 @@ main.addEventListener('submit',async e=>{
 });
 
 async function boot(){
- try{
-  await refresh();
-  main.removeAttribute('aria-busy');
-  renderShell();render();
-
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("contact-boot-intro-2")+contactChannels();}
+ try{await refresh();}catch(error){ renderShell();toast('This form is unavailable right now. Please reload the page.');return;}
+ renderShell();
+ const f=$('[data-form=contact]');
+ f.elements.name.value||=profile.name||'';f.elements.email.value||=profile.email||'';
+ $$('[data-form] button').forEach(b=>b.disabled=false);
 }
 boot();

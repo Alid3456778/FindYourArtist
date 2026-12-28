@@ -7,10 +7,10 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("admin-reviews-pageview-intro")+renderTemplate("admin-reviews-pageview", {
-  content_1: table(['Customer','Artist','Rating','Review','Status','Actions'],reviews.map((r,i)=>[esc(r.name),esc(r.artist),'★ '+r.rating,esc(r.text),status(r.hidden?'Hidden':'Visible'),renderTemplate("admin-reviews-pageview-item", {
+const pageView=()=>bindPage({
+  "reviews-table": table(['Customer','Artist','Rating','Review','Status','Actions'],reviews.map((r,i)=>[esc(r.name),esc(r.artist),'★ '+r.rating,esc(r.text),status(r.hidden?'Hidden':'Visible'),renderTemplate("admin-reviews-pageview-item", {
   content_1: action(r.hidden?'Show':'Hide','hide-review:'+i),
-  content_2: action('Delete','delete-review:'+i)
+  content_2: renderTemplate("admin-reviews-button-delete",{action:esc('delete-review:'+i)})
  })]))
  });
 async function perform(e){
@@ -23,7 +23,7 @@ async function perform(e){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -41,9 +41,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-reviews-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-reviews-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-reviews-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-reviews-boot-intro-3")+renderTemplate("admin-reviews-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

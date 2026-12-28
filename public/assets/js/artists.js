@@ -44,7 +44,7 @@ const artistCard=(a)=>renderTemplate("artists-artistcard", {
   a_area_6: esc(a.area),
   canBook_a_status_Unavailable_7: canBook(a)?'':status('Unavailable'),
   content_8: money((a.services.length?Math.min(...a.services.map(s=>s[1])):0)),
-  content_9: btn('View profile →',artistLink(a),'')
+  content_9: renderTemplate("artists-link-view-profile",{url:esc(artistLink(a))})
  });
 const categoryFilterIcon=name=>{
  const key=categoryKey(name);
@@ -52,9 +52,9 @@ const categoryFilterIcon=name=>{
   key_1: key
  }):'';
 };
-const pageView=()=>renderTemplate("artists-pageview-intro")+renderTemplate("artists-pageview", {
-  q_get_q_1: esc(q.get('q')||''),
-  content_2: ['All',...listedCategories()].map(c=>renderTemplate("artists-pageview-item", {
+const pageView=()=>bindPage({
+  "search-query": esc(q.get('q')||''),
+  "category-filters": ['All',...listedCategories()].map(c=>renderTemplate("artists-pageview-item", {
   c_1: esc(c),
   selectedCat_c_2: selectedCat===c,
   categoryFilterIcon_c_3: categoryFilterIcon(c),
@@ -104,7 +104,10 @@ async function perform(e){
 main.addEventListener('input',e=>{if(e.target.id==='searchArtists')updateArtists();});
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
+ $('#artistLoading').hidden=true;
+ $('#searchArtists').disabled=false;
+ $('[data-action="nearby"]').disabled=false;
  updateArtists();
 }
 
@@ -115,18 +118,12 @@ main.addEventListener('click',e=>{
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
 function initialLoading(){
- $('#header').className='top';
- $('#header').innerHTML=renderTemplate("artists-initialloading", {
-  logo_1: logo
- });
- main.className='wrap pad';
  main.setAttribute('aria-busy','true');
- main.innerHTML=renderTemplate("artists-initialloading-intro", {
-  content_1: renderTemplate("artists-initialloading-title")
- })+renderTemplate("artists-initialloading-2", {
-  content_1: brushLoader('Loading artists…'),
-  skeletonCards_page_artists_2: skeletonCards(4)
- });
+ $('#page-content').hidden=false;
+ $('#searchArtists').disabled=true;
+ $('[data-action="nearby"]').disabled=true;
+ $('#artistList').innerHTML=skeletonCards(4);
+ $('#artistLoading').hidden=false;
 }
 async function boot(){
  try{
@@ -135,6 +132,6 @@ async function boot(){
   main.removeAttribute('aria-busy');
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("artists-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("artists-boot-intro-3")+renderTemplate("artists-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

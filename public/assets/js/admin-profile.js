@@ -7,10 +7,10 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("admin-profile-pageview-intro")+renderTemplate("admin-profile-pageview", {
-  me_name_Not_provided_1: esc(me?.name||'Not provided'),
-  me_email_Not_provided_2: esc(me?.email||'Not provided'),
-  me_phone_Not_provided_3: esc(me?.phone||'Not provided')
+const pageView=()=>bindPage({
+  "admin-name": esc(me?.name||'Not provided'),
+  "admin-email": esc(me?.email||'Not provided'),
+  "admin-phone": esc(me?.phone||'Not provided')
  });
 async function perform(e){
  const b=e.target.closest('[data-action]');
@@ -20,7 +20,7 @@ async function perform(e){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
 }
 
 main.addEventListener('click',e=>{
@@ -35,9 +35,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-profile-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-profile-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-profile-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-profile-boot-intro-3")+renderTemplate("admin-profile-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

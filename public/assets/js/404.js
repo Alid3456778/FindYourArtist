@@ -7,16 +7,11 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("404-pageview");
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
  const [act]=b.dataset.action.split(':');
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
-}
-
-function render(){
- main.innerHTML=pageView();
 }
 
 main.addEventListener('click',e=>{
@@ -27,11 +22,7 @@ main.addEventListener('click',e=>{
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
 
 async function boot(){
- try{
-  await refresh();
-  main.removeAttribute('aria-busy');
-  renderShell();render();
-
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("404-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ try{await refresh();}catch(error){ console.warn(error.message);}
+ renderShell();
 }
 boot();

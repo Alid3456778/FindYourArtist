@@ -66,14 +66,14 @@ function directory(heads,rows,isPartner){
 }
 const pageView=()=>{
  const list=users;
- return renderTemplate("admin-users-pageview-intro")+renderTemplate("admin-users-pageview", {
-  content_1: directory(['Customer','Phone number','Status','Bookings','Action'],list.map((u,i)=>({
+ return bindPage({
+  "customer-directory": directory(['Customer','Phone number','Status','Bookings','Action'],list.map((u,i)=>({
  name:u.name,
  cells:[['Phone number',esc(u.phone||'Not on record')],['Status',status(u.blocked?'Blocked':'Active')]],
  items:orders.filter(o=>o.userId===u.id||(o.userId==null&&o.name===u.name)),
  actions:renderTemplate("admin-users-pageview-item", {
   content_1: action(u.blocked?'Unblock':'Block','block:'+i),
-  content_2: action('Set password','password:'+i)
+  content_2: renderTemplate("admin-users-button-set-password",{action:esc('password:'+i)})
  })
 })),false)
  });
@@ -110,7 +110,7 @@ async function submit(f){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -133,9 +133,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-users-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-users-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-users-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-users-boot-intro-3")+renderTemplate("admin-users-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

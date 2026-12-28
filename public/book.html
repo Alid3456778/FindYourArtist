@@ -17,14 +17,56 @@
 <script src="assets/shared/maps.js" defer></script>
 <script src="assets/js/book.js" defer></script></head>
 <body data-page="book"><a href="#main" class="skip">Skip to content</a>
-<header id="header"></header>
+<!-- shared-shell:header -->
+<header id="header" class="top"><div class="wrap"><a class="brand" href="index.html"><img src="assets/brand-mark.webp" alt="" width="206" height="177"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>
+<nav class="nav" aria-label="Main">
+<a href="index.html"><span>Home</span></a>
+<a href="artists.html" aria-current="page"><span>Artists</span></a>
+<a href="about.html"><span>About</span></a>
+<a href="contact.html"><span>Contact</span></a>
+<a href="bookings.html"><span>Bookings</span></a>
+</nav>
+<a class="btn primary header-signin" href="login.html" data-auth-guest hidden>Sign in</a>
+<div class="header-account" data-auth-member hidden><a class="btn header-profile" href="account.html" data-profile-link><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg> Profile</a><button type="button" class="btn" data-action="logout">Sign out</button></div>
+</div></header>
+<!-- /shared-shell:header -->
 <div id="layout">
-<main id="main" tabindex="-1">
+<main id="main" class="wrap pad" tabindex="-1">
+<!-- Edit the fixed page layout, wording, links and controls below. -->
+<div id="page-content" class="page-content" hidden>
+<div class="intro">
+  <p class="eyebrow">Booking</p>
+  <h1>Book your <em>appointment</em></h1>
+  <p class="muted">Choose one or more services from this artist, an address, and your appointment time.</p></div>
+<div class="grid g2">
+  <div class="stack">
+  <section class="card row"><!-- bind:artist-portrait --><div><strong><!-- bind:artist-name --></strong>
+  <p class="muted"><!-- bind:category --> · <!-- bind:area --></p></div></section>
+  <section class="card form">
+  <h2>Service address</h2><label>House and street<input name="street" type="text" value="" data-bind-value="street" id="street" required></label><label>PIN code<input name="pin" type="text" value="" data-bind-value="pin" id="pin" inputmode="numeric" maxlength="6" required></label><label>Contact phone<input name="bookingPhone" type="tel" value="" data-bind-value="phone" id="bookingPhone" required autocomplete="tel"></label><div class="place-map" id="serviceMap" aria-label="Service address map"></div>
+  <p class="muted" id="pinLabel" aria-live="polite"><!-- bind:location-message --></p>
+  <div class="row"><button type="button" class="btn " data-action="geolocate">Use my location</button><button class="btn" id="serviceCenter" type="button" hidden>Use map center</button></div></section>
+  <section class="card form">
+  <fieldset class="form service-picker"><legend>Choose your services</legend><!-- bind:services --></fieldset><label>Appointment date<input name="appointmentDate" type="date" data-bind-value="appointment-date" data-bind-min="min-date" data-bind-max="max-date"></label><div>
+  <h3>Select an appointment slot</h3>
+  <p class="muted" id="slotNote" role="status" hidden></p>
+  <div class="row" id="slotChoices"></div>
+  <p class="muted">Your appointment runs from the start to the end shown.</p></div></section></div>
+  <div class="stack">
+  <section class="card" id="paymentSummary">
+<h2>Booking summary</h2>
+  <div class="summary-services" id="summaryServices"></div>
+  <p class="panel" id="summaryTime"></p>
+  <div class="moneyline"><span>Estimated total</span><strong id="summaryTotal"></strong></div>
+  <div class="moneyline"><span>Advance (20%)</span><strong id="summaryAdvance"></strong></div>
+  <div class="moneyline"><span>Balance after service</span><strong id="summaryBalance"></strong></div><hr class="divider"><button class="btn primary full" type="button" data-action="pay" id="payAdvance" disabled>Pay advance →</button><div id="checkoutLoader" class="page-content"></div>
+</section>
+  <p class="notice" id="checkoutError" role="alert" tabindex="-1" hidden></p><!-- bind:booking-support --></div></div>
+</div>
+<div id="page-message" class="page-content" hidden></div>
+
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
-<template id="book-pinpanel">
-<div class="place-map" id="serviceMap" aria-label="Service address map"></div>
-  <p class="muted" id="pinLabel" aria-live="polite">{{content_1}}</p>
-  <div class="row"><button type="button" class="btn " data-action="geolocate">Use my location</button><button class="btn" id="serviceCenter" type="button" hidden>Use map center</button></div></template>
+
 
 <template id="book-pageview-intro">
 <div class="intro">
@@ -34,30 +76,11 @@
 
 <template id="book-pageview-link"><a class="btn " href="artists.html">Browse other artists</a></template>
 
-<template id="book-pageview-intro-2">
-<div class="intro">
-  <p class="eyebrow">Booking</p>
-  <h1>Book your <em>appointment</em></h1>
-  <p class="muted">Choose one or more services from this artist, an address, and your appointment time.</p></div></template>
+
 
 <script type="text/html" id="book-pageview-item"><div class="panel booking-service"><label class="service-select"><span><input type="checkbox" name="bookingService" value="{{item_1}}" {{i_n_checked_2}}> {{item_3}}</span><strong>{{item_4}} <small>each</small></strong></label><div class="service-quantity"><span>Quantity <small>(max {{max_5}})</small></span><div class="quantity-stepper"><button type="button" class="btn" data-action="quantity-down" aria-label="Decrease {{item_6}} quantity">−</button><input type="number" name="bookingQuantity" value="1" min="1" max="{{max_5}}" step="1" inputmode="numeric" aria-label="{{item_6}} quantity"><button type="button" class="btn" data-action="quantity-up" aria-label="Increase {{item_6}} quantity">+</button></div></div></div></script>
 
-<template id="book-pageview">
-<div class="grid g2">
-  <div class="stack">
-  <section class="card row">{{content_1}}<div><strong>{{a_name_2}}</strong>
-  <p class="muted">{{a_category_3}} · {{a_area_4}}</p></div></section>
-  <section class="card form">
-  <h2>Service address</h2><label>House and street<input name="street" type="text" value="{{profile_address_5}}" id="street" required></label><label>PIN code<input name="pin" type="text" value="{{pinState_pin_6}}" id="pin" inputmode="numeric" maxlength="6" required></label><label>Contact phone<input name="bookingPhone" type="tel" value="{{profile_phone_7}}" id="bookingPhone" required autocomplete="tel"></label>{{pinPanel_8}}</section>
-  <section class="card form">
-  <fieldset class="form service-picker"><legend>Choose your services</legend>{{content_9}}</fieldset>{{content_10}}<div>
-  <h3>Select an appointment slot</h3>
-  <p class="muted" id="slotNote" role="status" hidden></p>
-  <div class="row" id="slotChoices"></div>
-  <p class="muted">Your appointment runs from the start to the end shown.</p></div></section></div>
-  <div class="stack">
-  <section class="card" id="paymentSummary"></section>
-  <p class="notice" id="checkoutError" role="alert" tabindex="-1" hidden></p>{{supportBlock_11}}</div></div></template>
+
 
 <template id="book-updatebook"><button type="button" disabled class="chip slot-taken">{{slotText_w_1}} · Booked</button></template>
 
@@ -67,15 +90,9 @@
 
 <template id="book-summary-service"><div class="moneyline"><span>{{name_1}} <small>{{qty_2}} × {{unit_3}}</small></span><strong>{{line_4}}</strong></div></template>
 <template id="book-summary-surcharge"><div class="moneyline"><span>Slot surcharge</span><strong>{{amount_1}}</strong></div></template>
-<script type="text/html" id="book-updatebook-4"><h2>Booking summary</h2>
-  <div class="summary-services">{{content_1}}</div>
-  <p class="panel">{{content_2}}</p>
-  <div class="moneyline"><span>Estimated total</span><strong>{{total_3}}</strong></div>
-  <div class="moneyline"><span>Advance (20%)</span><strong>{{advance_4}}</strong></div>
-  <div class="moneyline"><span>Balance after service</span><strong>{{total_advance_5}}</strong></div><hr class="divider"><button class="btn primary full" type="button" data-action="pay" {{t_service_checkoutPending_disabled_6}}>Pay advance →</button>{{checkoutPhase_brushLoader_checkoutPhase_7}}</script>
 
-<template id="book-initialloading">
-<div class="wrap">{{logo_1}}</div></template>
+
+
 
 <template id="book-initialloading-title-3">Book your <em>appointment</em></template>
 
@@ -94,8 +111,35 @@
 <div class="intro">
   <h1>Temporarily unavailable</h1>
   <p class="muted">We couldn’t load this page. Try again in a moment.</p></div></template>
+
+<!-- Conditional and repeated links/buttons: edit the visible labels here. -->
+<template id="book-link-reload-page"><a class="btn primary" href="{{url}}">Reload page</a></template>
 </main></div>
-<footer id="footer"></footer>
+<!-- shared-shell:footer -->
+<footer id="footer" class="footer">
+<div class="wrap site-footer-wrap">
+<div class="site-footer-brand"><a class="brand footer-logo" href="index.html"><img src="assets/brand-art.webp" alt="Find Your Artist" width="450" height="393" loading="lazy" decoding="async"></a><p>At-home beauty services in Pune. Find an artist for everyday care or your next special occasion.</p></div>
+<nav class="site-footer-links" aria-label="Footer">
+<div><h2>Explore</h2><ul><li><a href="artists.html">Find an artist</a></li><li><a href="index.html#fya-how-title">How it works</a></li><li><a href="about.html">About us</a></li></ul></div>
+<div><h2>Support</h2><ul><li><a href="contact.html">Contact</a></li><li data-auth-guest hidden><a href="login.html">Sign in</a></li><li data-auth-member hidden><a href="account.html" data-profile-link>My profile</a></li><li><a href="policy.html#cancellations">Cancellations and refunds</a></li></ul></div>
+<div><h2>Policies</h2><ul><li><a href="policy.html#terms">Terms and conditions</a></li><li><a href="policy.html#privacy">Privacy</a></li></ul></div>
+</nav>
+<section class="site-footer-contact" aria-labelledby="footer-contact-title"><h2 id="footer-contact-title">Get in touch</h2><ul class="contact-channels">
+<li><a href="https://www.instagram.com/findyourartist.in/" aria-label="Instagram @findyourartist.in"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/></svg></span><span class="channel-label">@findyourartist.in</span></a></li>
+<li><a href="mailto:findyourartist.in@gmail.com" aria-label="Email findyourartist.in@gmail.com"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="channel-label">findyourartist.in@gmail.com</span></a></li>
+<li><a href="tel:+919766887759" aria-label="Call +91 97668 87759"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2a12 12 0 0 1-6-6l2-2Z"/></svg></span><span class="channel-label">+91 97668 87759</span></a></li>
+</ul></section>
+</div>
+<div class="wrap site-footer-bottom"><small>© <span data-copyright-year>2026</span> Find Your Artist</small><small>At-home beauty in Pune</small></div>
+<nav class="mobile" aria-label="Mobile">
+<a href="index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg><span>Home</span></a>
+<a href="artists.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-15a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 5v2"/></svg><span>Artists</span></a>
+<a href="bookings.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg><span>Bookings</span></a>
+<a href="login.html" data-auth-guest hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M5 12h11m-4-4 4 4-4 4"/></svg><span>Sign in</span></a>
+<a href="account.html" data-auth-member data-profile-link hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span>Profile</span></a>
+</nav>
+</footer>
+<!-- /shared-shell:footer -->
 
 <template id="booking-support">
   <!-- Uncomment the two support lines and replace both phone numbers.

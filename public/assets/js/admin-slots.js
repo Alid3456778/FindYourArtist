@@ -9,8 +9,7 @@ async function refresh(){
 
 const pageView=()=>{
   const a=artists.find(x=>x.id===q.get('id'));
-  return renderTemplate("admin-slots-pageview-intro")+
-    (a?btn('Edit '+esc(a.name)+' slots',artistLink(a,'admin-partner-form')+'#partner-slots'):renderTemplate("admin-slots-pageview-link"));
+  return bindPage({"edit-slots-link":a?btn('Edit '+esc(a.name)+' slots',artistLink(a,'admin-partner-form')+'#partner-slots'):renderTemplate("admin-slots-pageview-link")});
 };
 async function perform(e){
  const b=e.target.closest('[data-action]');
@@ -20,7 +19,7 @@ async function perform(e){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
 }
 
 main.addEventListener('click',e=>{
@@ -35,9 +34,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-slots-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-slots-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-slots-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-slots-boot-intro-3")+renderTemplate("admin-slots-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();
