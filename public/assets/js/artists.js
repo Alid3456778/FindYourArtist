@@ -4,10 +4,37 @@
 async function refresh(){
  const params=new URLSearchParams({page:'artists',...(q.has('id')?{id:q.get('id')}:{})});
  applyState(await api('/state?'+params));
+ artists=shuffleDirectory(artists);
  stageNotificationRead();
 }
 
 let selectedCat=q.get('category')||'All',nearby=null;
+// Shuffle once per page load, even when the server returns a cached catalog.
+const matchesFilters=(a,category,query)=>!a.banned&&listedCategories().includes(a.category)&&(category==='All'||a.category===category)&&[a.name,a.category,a.area,...a.services.map(s=>s[0])].join(' ').toLowerCase().includes(query);
+function shuffleDirectory(list){
+ const shuffled=[...list];
+ // Fisher–Yates: every artist has an equal chance of each position.
+ for(let i=shuffled.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+ }
+ // Avoid showing the same first artist on consecutive loads of this category
+ // when another matching artist exists. Store only one public artist ID.
+ try{
+  const key='fya:directory-first:'+selectedCat;
+  const query=(q.get('q')||'').trim().toLowerCase();
+  const matches=shuffled.filter(a=>matchesFilters(a,selectedCat,query));
+  const previous=sessionStorage.getItem(key);
+  if(matches.length>1&&matches[0].id===previous){
+   const next=matches[1+Math.floor(Math.random()*(matches.length-1))];
+   const i=shuffled.indexOf(matches[0]),j=shuffled.indexOf(next);
+   [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+   matches[0]=next;
+  }
+  if(matches.length)sessionStorage.setItem(key,matches[0].id);
+ }catch{/* If storage is unavailable, the catalog is still randomly shuffled. */}
+ return shuffled;
+}
 const artistCard=(a)=>renderTemplate("artists-artistcard", {
   artistPortrait_a_listing_portrait_1: artistPortrait(a,'listing-portrait'),
   a_name_2: esc(a.name),
@@ -37,7 +64,7 @@ const pageView=()=>renderTemplate("artists-pageview-intro")+renderTemplate("arti
 function updateArtists(){
  const input=$('#searchArtists');if(!input)return;
  const query=input.value.trim().toLowerCase();
- const list=(nearby??artists).filter(a=>!a.banned&&listedCategories().includes(a.category)&&(selectedCat==='All'||a.category===selectedCat)&&[a.name,a.category,a.area,...a.services.map(s=>s[0])].join(' ').toLowerCase().includes(query));
+ const list=(nearby??artists).filter(a=>matchesFilters(a,selectedCat,query));
  $('#browseAll').hidden=nearby===null;
  $('#resultCount').textContent=list.length?list.length+(nearby===null?' Pune':' nearby')+' artist'+(list.length===1?'':'s'):nearby?.length===0?'No artists cover this location yet.':'No artists match your filters.';
  $('#artistList').innerHTML=list.map(a=>artistCard(a)).join('');

@@ -36,6 +36,11 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
     if(verb!=='GET'){assert.equal(r.request().headers()['x-csrf-token'],'fixture-token');written.push({path:u.pathname,body:r.request().postDataJSON()});}
     if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='artists')await new Promise(resolve=>setTimeout(resolve,300));
    if(u.pathname.endsWith('/state'))out={csrf:'fixture-token',me,mapProvider:{provider:mapProvider},artists:[((me?.role==='admin'&&u.searchParams.get('page')?.startsWith('admin-'))||(me?.role==='partner'&&u.searchParams.get('page')?.startsWith('partner-')))?{...artist,partnerCode}:artist],orders:me?[{...order,status:'Confirmed',canComplete:me.role==='partner'}]:[],users:me?.role==='admin'?[customer]:[],categories:['Makeup','Hair','Mehndi','Nails'].map(name=>({name,visible:true})),reviews:[],weeklySlots:{[artist.id]:slots},leaveDates:{},log:[]};
+    if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='artists')out.artists=[
+     artist,{...artist,id:'artist-2',name:'Second Artist'},
+     {...artist,id:'artist-3',name:'Hair Artist',category:'Hair'},
+     {...artist,id:'hidden-artist',name:'Hidden Artist',banned:true}
+    ];
     if(u.pathname==='/api/contact'&&++contactAttempts===1)return r.fulfill({status:502,json:{error:'We couldn’t confirm your message was sent.'}});
     if(u.pathname.endsWith('/auth/login')){const identity=r.request().postDataJSON().identity;me=[admin,partner,customer].find(x=>x.email===identity)||customer;}
     if(u.pathname.endsWith('/auth/register'))me=customer;
@@ -121,6 +126,36 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   assert.equal(await p.locator('#serviceMap, script[src*="leaflet"]').count(),0);
   await p.getByText('Test Artist',{exact:true}).waitFor();
   assert.equal(nearbyCalls,0);assert.equal(tiles,0);assert.equal(await p.locator('#browseAll').isVisible(),false);
+  // The same cached fixture is returned every time. Refresh changes the first
+  // displayed artist without dropping/duplicating artists, while filtering
+  // and clearing a search preserve this refresh's relative ordering.
+  const directoryNames=()=>p.locator('#artistList article strong').allTextContents();
+  const expectedDirectory=['Hair Artist','Second Artist','Test Artist'];
+  let last=await directoryNames();
+  assert.deepEqual([...last].sort(),expectedDirectory);
+  for(let i=0;i<4;i++){
+   await p.reload({waitUntil:'domcontentloaded'});
+   await p.locator('main:not([aria-busy=true]) #artistList article').first().waitFor();
+   const next=await directoryNames();
+   assert.deepEqual([...next].sort(),expectedDirectory);
+   assert.notEqual(next[0],last[0],'the first artist must rotate on refresh');
+   last=next;
+  }
+  await p.locator('#searchArtists').fill('Second Artist');
+  assert.deepEqual(await directoryNames(),['Second Artist']);
+  await p.locator('#searchArtists').fill('');
+  assert.deepEqual(await directoryNames(),last);
+  await p.locator('[data-category="Makeup"]').click();
+  assert.deepEqual(await directoryNames(),last.filter(name=>name!=='Hair Artist'));
+  await p.locator('[data-category="All"]').click();
+  assert.deepEqual(await directoryNames(),last);
+  await go('artists.html?category=Makeup');
+  const categoryBefore=await directoryNames();
+  assert.deepEqual([...categoryBefore].sort(),['Second Artist','Test Artist']);
+  await p.reload({waitUntil:'domcontentloaded'});
+  await p.locator('main:not([aria-busy=true]) #artistList article').first().waitFor();
+  assert.deepEqual(await directoryNames(),[...categoryBefore].reverse());
+  await p.locator('[data-category="All"]').click();
   await p.evaluate(()=>sessionStorage.setItem('fixture-gps-denied','yes'));
   await p.getByRole('button',{name:'Find artists near you'}).click();
   await p.locator('#nearbyStatus').getByText(/Location access was denied/).waitFor();
@@ -129,6 +164,13 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await p.getByRole('button',{name:'Find artists near you'}).click();
   await p.locator('#nearbyStatus').getByText(/closest first/).waitFor();
   assert.deepEqual(await p.locator('#artistList article strong').allTextContents(),['Test Artist','Second Artist']);
+  await p.locator('#browseAll').click();
+  const allAfterNearby=await directoryNames();
+  assert.deepEqual([...allAfterNearby].sort(),expectedDirectory);
+  await p.getByRole('button',{name:'Find artists near you'}).click();
+  await p.locator('#nearbyStatus').getByText(/closest first/).waitFor();
+  assert.deepEqual(await directoryNames(),['Test Artist','Second Artist']);
+
   assert.equal(tiles,0);
   await p.getByRole('link',{name:'View profile'}).first().click();
   const gallery=p.locator('.artist-portfolio');
