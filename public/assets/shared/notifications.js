@@ -1,6 +1,6 @@
 'use strict';
 /* Signed-in order notifications. The server owns both unread and toast claims. */
-let notificationAccount='',notificationTimer=null,notificationBusy=false,notificationReadSnapshot=null,notificationCount=0;
+let notificationAccount='',notificationTimer=null,notificationBusy=false,notificationReadSnapshot=null,notificationCount=0,notificationLastPoll=0;
 const noticeHref=e=>({admin:'admin-orders',partner:'partner-order',customer:'booking'})[me?.role]+'.html?id='+encodeURIComponent(e.bookingId);
 function stageNotificationRead(viewed=null){
  // Only the page that fetched and displays these orders can mark them read.
@@ -25,28 +25,27 @@ function paintNotificationBadges(){
 }
 async function pollNotifications(){
  if(notificationBusy||document.hidden||!me||me.id!==notificationAccount)return;
- notificationBusy=true;const account=notificationAccount,readSnapshot=notificationReadSnapshot;
+ if(!notificationReadSnapshot&&Date.now()-notificationLastPoll<2000)return;
+ notificationLastPoll=Date.now();notificationBusy=true;const account=notificationAccount,readSnapshot=notificationReadSnapshot;
  try{
-  let data=await api('/notifications');
-  if(!Array.isArray(data.unread)||!Array.isArray(data.items)||me?.id!==account)return;
-  // A successful visit acknowledges that exact order set, never records that
-  // arrive later while the user is editing a page.
-  if(readSnapshot?.size){
-   let rounds=0;
-   while(rounds++<10){
-    const ids=data.unread.filter(e=>readSnapshot.has(bookingId(e.bookingId))).map(e=>e.id);
-    if(!ids.length)break;
-    await api('/notifications/read','POST',{ids});
-    data=await api('/notifications');
-    if(!Array.isArray(data.unread)||!Array.isArray(data.items)||me?.id!==account)return;
+  // Mark only the exact orders fetched by this view. Batching by booking
+  // ID avoids repeatedly fetching the first unread page when other orders
+  // occupy it, and works even if there are hundreds of unread events.
+  if(readSnapshot){
+   const bookingIds=[...readSnapshot];
+   for(let i=0;i<bookingIds.length;i+=100){
+    if(me?.id!==account)return;
+    await api('/notifications/read','POST',{bookingIds:bookingIds.slice(i,i+100)});
    }
    if(notificationReadSnapshot===readSnapshot)notificationReadSnapshot=null;
   }
+  const data=await api('/notifications');
+  if(!Array.isArray(data.unread)||!Array.isArray(data.items)||me?.id!==account)return;
   notificationCount=Number.isSafeInteger(data.unreadCount)?Math.max(0,data.unreadCount):0;
   paintNotificationBadges();
   if(typeof paintDashboardActivity==='function')paintDashboardActivity(data.items,data.activity);
   // Admin gets dashboard and badges only, not automatic new-order popups.
-  const pending=me.role==='admin'?[]:data.unread.filter(e=>!e.shown&&!readSnapshot?.has(bookingId(e.bookingId))).slice(0,4);
+  const pending=me.role==='admin'?[]:(Array.isArray(data.pending)?data.pending:data.unread).filter(e=>!e.shown&&!readSnapshot?.has(bookingId(e.bookingId))).slice(0,4);
   if(pending.length){
    const claims=await api('/notifications/claim','POST',{ids:pending.map(e=>e.id)});
    if(Array.isArray(claims.items)&&me?.id===account)for(const event of claims.items)toast(event.message,{title:event.title,href:noticeHref(event),linkLabel:me.role==='customer'?'View booking':'View order'});
@@ -54,11 +53,11 @@ async function pollNotifications(){
  }catch(error){
   // A notification request must never block the site or repeatedly flash errors.
   if(error.status===401||error.status===403){clearInterval(notificationTimer);notificationTimer=null;}
- }finally{notificationBusy=false;}
+ }finally{notificationBusy=false;if(notificationReadSnapshot&&notificationReadSnapshot!==readSnapshot)setTimeout(pollNotifications,0);}
 }
 function startNotifications(){
  if(!me){notificationAccount='';notificationCount=0;clearInterval(notificationTimer);notificationTimer=null;paintNotificationBadges();return;}
- if(notificationAccount!==me.id){notificationAccount=me.id;notificationCount=0;clearInterval(notificationTimer);notificationTimer=null;}
+ if(notificationAccount!==me.id){notificationAccount=me.id;notificationCount=0;notificationLastPoll=0;clearInterval(notificationTimer);notificationTimer=null;}
  paintNotificationBadges();
  if(!notificationTimer)notificationTimer=setInterval(pollNotifications,20000);
  setTimeout(pollNotifications,0);

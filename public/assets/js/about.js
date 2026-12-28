@@ -7,7 +7,6 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("about-pageview-intro")+renderTemplate("about-pageview");
 const legacyContact=()=>{
  if(location.hash!=='#contact')return false;
  location.replace('contact.html');return true;
@@ -20,10 +19,6 @@ async function perform(e){
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
 }
 
-function render(){
- main.innerHTML=pageView();
-}
-
 main.addEventListener('click',e=>{
  const preview=e.target.closest('[data-preview-photo]');
  if(preview){showPhoto(preview);return;}
@@ -33,12 +28,9 @@ $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message
 
 async function boot(){
  if(legacyContact())return;
- try{
-  await refresh();
-  main.removeAttribute('aria-busy');
-  renderShell();render();
-  if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
-
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("about-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ // The page text is in the HTML; the server is only asked who is signed in.
+ try{await refresh();}catch(error){console.warn(error.message);}
+ renderShell();
+ if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 boot();

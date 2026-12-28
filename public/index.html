@@ -21,9 +21,113 @@
   </head>
   <body data-page="index">
     <a href="#main" class="skip">Skip to content</a>
-    <header id="header"></header>
+    <!-- shared-shell:header -->
+<header id="header" class="top"><div class="wrap"><a class="brand" href="index.html" aria-current="page"><img src="assets/brand-mark.webp" alt="" width="206" height="177"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>
+<nav class="nav" aria-label="Main">
+<a href="index.html"><span>Home</span></a>
+<a href="artists.html"><span>Artists</span></a>
+<a href="about.html"><span>About</span></a>
+<a href="contact.html"><span>Contact</span></a>
+<a href="bookings.html"><span>Bookings</span></a>
+</nav>
+<a class="btn primary header-signin" href="login.html" data-auth-guest hidden>Sign in</a>
+<div class="header-account" data-auth-member hidden><a class="btn header-profile" href="account.html" data-profile-link><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg> Profile</a><button type="button" class="btn" data-action="logout">Sign out</button></div>
+</div></header>
+<!-- /shared-shell:header -->
     <div id="layout">
-      <main id="main" tabindex="-1">
+      <main id="main" class="wrap" tabindex="-1">
+<!-- Fixed page content: edit text, links and buttons here. -->
+          <section class="hero">
+            <img decoding="async" src="assets/images/hero.webp" alt="Indian bride in traditional red attire" fetchpriority="high" />
+            <div class="hero-copy">
+              <p class="eyebrow">At-home beauty services</p>
+              <h1>Your artist.<br />Your <em>style.</em></h1>
+              <p>
+                Find makeup, mehndi, nail and hair artists for the moments that
+                matter.
+              </p>
+              <form class="search" action="artists.html">
+                <input
+                  aria-label="Search artists or services"
+                  name="q"
+                  placeholder="Search makeup, mehndi, nails or hair"
+                /><button class="btn primary">Search</button>
+              </form>
+              <div class="row trust">
+                <span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11s-8-6-8-11a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> At-home service</span
+                ><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg> Choose your time</span
+                ><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 22-4-2c-3-2-5-5-5-10V5l9-3 9 3v5c0 5-2 8-5 10zm-4-11 3 3 5-5"/></svg> 20% advance</span>
+              </div>
+            </div>
+          </section>
+          <section class="section">
+            <div class="row between">
+              <h2>Explore <em>services</em></h2>
+              <a href="artists.html">See all artists →</a>
+            </div>
+            <div class="grid g4 category-grid" id="home-categories">
+
+            </div>
+          </section>
+          <section class="section" id="featured" hidden aria-labelledby="featured-artists-title">
+            <div class="row between">
+              <h2 id="featured-artists-title">Featured <em>artists</em></h2>
+              <a href="artists.html">View all →</a>
+            </div>
+            <div class="grid g2" id="featured-list"></div>
+          </section>
+          <section class="section fya-how" aria-labelledby="fya-how-title">
+            <div class="fya-how-copy">
+              <h2 id="fya-how-title">How It Works</h2>
+              <ol class="fya-how-steps">
+                <li>
+                  <span class="fya-how-icon" aria-hidden="true"
+                    ><svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                    >
+                      <circle cx="10.5" cy="10.5" r="6.5" />
+                      <path d="m16 16 5 5" /></svg></span
+                  ><strong>1. Search</strong>
+                  <p>Find the right artist for your needs.</p>
+                </li>
+                <li>
+                  <span class="fya-how-icon" aria-hidden="true"
+                    ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg></span
+                  ><strong>2. Book</strong>
+                  <p>Choose your artist and book your slot.</p>
+                </li>
+                <li>
+                  <span class="fya-how-icon" aria-hidden="true"
+                    ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.6c0 4-8.8 10.5-8.8 10.5S3.2 12.6 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9z"/></svg></span
+                  ><strong>3. Get Glamorous</strong>
+                  <p>Sit back and enjoy your beauty service.</p>
+                </li>
+              </ol>
+            </div>
+            <div class="fya-how-cta">
+              <img
+                src="assets/images/team.webp"
+                width="900"
+                height="600"
+                loading="lazy"
+                decoding="async"
+                alt=""
+              />
+              <div>
+                <h3>Your Beauty,<br />Our Priority</h3>
+                <p>Beauty services, at your address.</p>
+                <a class="btn primary" href="artists.html"
+                  >Browse artists <span aria-hidden="true">→</span></a
+                >
+              </div>
+            </div>
+          </section>
+
+
         <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
         <template id="index-artistcard"
           ><article class="card listing">
@@ -66,124 +170,41 @@
           /></a>
         </script>
 
-        <template id="index-pageview-item"
-          ><section class="section" aria-labelledby="featured-artists-title">
-            <div class="row between">
-              <h2 id="featured-artists-title">Featured <em>artists</em></h2>
-              <a href="artists.html">View all →</a>
-            </div>
-            <div class="grid g2">{{content_1}}</div>
-          </section></template
-        >
 
-        <script type="text/html" id="index-pageview">
-          <section class="hero">
-            <img decoding="async" src="assets/images/hero.webp" alt="Indian bride in traditional red attire" fetchpriority="high" />
-            <div class="hero-copy">
-              <p class="eyebrow">At-home beauty services</p>
-              <h1>Your artist.<br />Your <em>style.</em></h1>
-              <p>
-                Find makeup, mehndi, nail and hair artists for the moments that
-                matter.
-              </p>
-              <form class="search" action="artists.html">
-                <input
-                  aria-label="Search artists or services"
-                  name="q"
-                  placeholder="Search makeup, mehndi, nails or hair"
-                /><button class="btn primary">Search</button>
-              </form>
-              <div class="row trust">
-                <span>{{icon_pin_2}} At-home service</span
-                ><span>{{icon_calendar_3}} Choose your time</span
-                ><span>{{icon_shield_4}} 20% advance</span>
-              </div>
-            </div>
-          </section>
-          <section class="section">
-            <div class="row between">
-              <h2>Explore <em>services</em></h2>
-              <a href="artists.html">See all artists →</a>
-            </div>
-            <div class="grid g4 category-grid">
-              {{listedCategories_map_categoryTile_join_5}}
-            </div>
-          </section>
-          {{content_6}}
-          <section class="section fya-how" aria-labelledby="fya-how-title">
-            <div class="fya-how-copy">
-              <h2 id="fya-how-title">How It Works</h2>
-              <ol class="fya-how-steps">
-                <li>
-                  <span class="fya-how-icon" aria-hidden="true"
-                    ><svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.7"
-                      stroke-linecap="round"
-                    >
-                      <circle cx="10.5" cy="10.5" r="6.5" />
-                      <path d="m16 16 5 5" /></svg></span
-                  ><strong>1. Search</strong>
-                  <p>Find the right artist for your needs.</p>
-                </li>
-                <li>
-                  <span class="fya-how-icon" aria-hidden="true"
-                    >{{icon_calendar_7}}</span
-                  ><strong>2. Book</strong>
-                  <p>Choose your artist and book your slot.</p>
-                </li>
-                <li>
-                  <span class="fya-how-icon" aria-hidden="true"
-                    >{{icon_heart_8}}</span
-                  ><strong>3. Get Glamorous</strong>
-                  <p>Sit back and enjoy your beauty service.</p>
-                </li>
-              </ol>
-            </div>
-            <div class="fya-how-cta">
-              <img
-                src="assets/images/team.webp"
-                width="900"
-                height="600"
-                loading="lazy"
-                decoding="async"
-                alt=""
-              />
-              <div>
-                <h3>Your Beauty,<br />Our Priority</h3>
-                <p>Beauty services, at your address.</p>
-                <a class="btn primary" href="artists.html"
-                  >Browse artists <span aria-hidden="true">→</span></a
-                >
-              </div>
-            </div>
-          </section>
-        </script>
 
-        <template id="index-initialloading">
-          <div class="wrap">{{logo_1}}</div></template
-        >
 
-        <template id="index-initialloading-2">
-          <div class="section">
-            {{content_1}}
-            <div class="grid g2">{{skeletonCards_2}}</div>
-          </div></template
-        >
 
-        <template id="index-boot-intro-3">
-          <div class="intro">
-            <h1>Temporarily unavailable</h1>
-            <p class="muted">
-              We couldn’t load this page. Try again in a moment.
-            </p>
-          </div></template
-        >
-      </main>
+
+
+<!-- Conditional and repeated links/buttons: edit the visible labels here. -->
+<template id="index-link-view-profile"><a class="btn " href="{{url}}">View profile →</a></template>
+</main>
     </div>
-    <footer id="footer"></footer>
+    <!-- shared-shell:footer -->
+<footer id="footer" class="footer">
+<div class="wrap site-footer-wrap">
+<div class="site-footer-brand"><a class="brand footer-logo" href="index.html"><img src="assets/brand-art.webp" alt="Find Your Artist" width="450" height="393" loading="lazy" decoding="async"></a><p>At-home beauty services in Pune. Find an artist for everyday care or your next special occasion.</p></div>
+<nav class="site-footer-links" aria-label="Footer">
+<div><h2>Explore</h2><ul><li><a href="artists.html">Find an artist</a></li><li><a href="index.html#fya-how-title">How it works</a></li><li><a href="about.html">About us</a></li></ul></div>
+<div><h2>Support</h2><ul><li><a href="contact.html">Contact</a></li><li data-auth-guest hidden><a href="login.html">Sign in</a></li><li data-auth-member hidden><a href="account.html" data-profile-link>My profile</a></li><li><a href="policy.html#cancellations">Cancellations and refunds</a></li></ul></div>
+<div><h2>Policies</h2><ul><li><a href="policy.html#terms">Terms and conditions</a></li><li><a href="policy.html#privacy">Privacy</a></li></ul></div>
+</nav>
+<section class="site-footer-contact" aria-labelledby="footer-contact-title"><h2 id="footer-contact-title">Get in touch</h2><ul class="contact-channels">
+<li><a href="https://www.instagram.com/findyourartist.in/" aria-label="Instagram @findyourartist.in"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/></svg></span><span class="channel-label">@findyourartist.in</span></a></li>
+<li><a href="mailto:findyourartist.in@gmail.com" aria-label="Email findyourartist.in@gmail.com"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="channel-label">findyourartist.in@gmail.com</span></a></li>
+<li><a href="tel:+919766887759" aria-label="Call +91 97668 87759"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2a12 12 0 0 1-6-6l2-2Z"/></svg></span><span class="channel-label">+91 97668 87759</span></a></li>
+</ul></section>
+</div>
+<div class="wrap site-footer-bottom"><small>© <span data-copyright-year>2026</span> Find Your Artist</small><small>At-home beauty in Pune</small></div>
+<nav class="mobile" aria-label="Mobile">
+<a href="index.html" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg><span>Home</span></a>
+<a href="artists.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-15a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 5v2"/></svg><span>Artists</span></a>
+<a href="bookings.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg><span>Bookings</span></a>
+<a href="login.html" data-auth-guest hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M5 12h11m-4-4 4 4-4 4"/></svg><span>Sign in</span></a>
+<a href="account.html" data-auth-member data-profile-link hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span>Profile</span></a>
+</nav>
+</footer>
+<!-- /shared-shell:footer -->
     <div id="toast" class="toast" role="status" hidden></div>
     <noscript><p>Enable JavaScript to use this website.</p></noscript>
   </body>

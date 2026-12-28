@@ -16,7 +16,7 @@ const artistCard=(a)=>renderTemplate("index-artistcard", {
   a_area_6: esc(a.area),
   canBook_a_status_Unavailable_7: canBook(a)?'':status('Unavailable'),
   content_8: money((a.services.length?Math.min(...a.services.map(s=>s[1])):0)),
-  content_9: btn('View profile →',artistLink(a),'')
+  content_9: renderTemplate("index-link-view-profile",{url:esc(artistLink(a))})
  });
 const categoryTile=name=>{
  const key=categoryKey(name),url='artists.html?category='+encodeURIComponent(name);
@@ -37,17 +37,6 @@ const categoryTile=name=>{
  });
 };
 const featuredHomeArtists=()=>artists.filter(a=>a.featured===true&&!a.banned&&listedCategories().includes(a.category));
-const pageView=()=>renderTemplate("index-pageview", {
-  icon_pin_2: icon('pin'),
-  icon_calendar_3: icon('calendar'),
-  icon_shield_4: icon('shield'),
-  listedCategories_map_categoryTile_join_5: listedCategories().map(categoryTile).join(''),
-  content_6: featuredHomeArtists().length?renderTemplate("index-pageview-item", {
-  content_1: featuredHomeArtists().map(a=>artistCard(a)).join('')
- }):'',
-  icon_calendar_7: icon('calendar'),
-  icon_heart_8: icon('heart')
- });
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
@@ -55,8 +44,12 @@ async function perform(e){
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
 }
 
+// Only server data is filled in here. All fixed content lives in index.html.
 function render(){
- main.innerHTML=pageView();
+ $('#home-categories').innerHTML=listedCategories().map(categoryTile).join('');
+ const featured=featuredHomeArtists();
+ $('#featured').hidden=!featured.length;
+ $('#featured-list').innerHTML=featured.map(artistCard).join('');
 }
 
 main.addEventListener('click',e=>{
@@ -66,29 +59,18 @@ main.addEventListener('click',e=>{
 });
 $('#header').addEventListener('click',e=>perform(e).catch(err=>toast(err.message)));
 function initialLoading(){
- $('#header').className='top';
- $('#header').innerHTML=renderTemplate("index-initialloading", {
-  logo_1: logo
- });
- main.className='wrap';
  main.setAttribute('aria-busy','true');
-  // Render the story and preloaded hero immediately; leave data-dependent sections to the catalog.
-  const home=document.createElement('template');home.innerHTML=pageView();
-  main.append(home.content.querySelector('.hero')); // Only move the hero, no extra image requests.
-  main.insertAdjacentHTML('beforeend',renderTemplate("index-initialloading-2", {
-  content_1: brushLoader('Loading services and artists…'),
-  skeletonCards_2: skeletonCards(2)
- }));
-
+ $('#home-categories').innerHTML=brushLoader('Loading services…');
 }
 async function boot(){
+ initialLoading();
  try{
-  initialLoading();
   await refresh();
-  main.removeAttribute('aria-busy');
-  renderShell();render();
-  if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
-
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("index-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+  main.removeAttribute('aria-busy');renderShell();render();
+ }catch(error){
+  main.removeAttribute('aria-busy');renderShell();
+  $('#home-categories').innerHTML='<p class="muted">Services could not load. Please reload the page.</p>';
+ }
+ if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 boot();

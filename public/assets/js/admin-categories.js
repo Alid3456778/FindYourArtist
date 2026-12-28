@@ -7,9 +7,9 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("admin-categories-pageview-intro")+renderTemplate("admin-categories-pageview", {
-  content_1: esc(''),
-  content_2: table(['Category','Status','Actions'],categories.map((c,i)=>[esc(c.name),status(c.visible?'Visible':'Hidden'),'<div class="category-actions">'+action(c.visible?'Hide':'Show','category:'+i)+action('Delete','delete-category:'+i,'category-delete')+'</div>']))
+const pageView=()=>bindPage({
+  "new-category": esc(''),
+  "category-list": table(['Category','Status','Actions'],categories.map((c,i)=>[esc(c.name),status(c.visible?'Visible':'Hidden'),'<div class="category-actions">'+action(c.visible?'Hide':'Show','category:'+i)+renderTemplate("admin-categories-button-delete",{action:esc('delete-category:'+i)})+'</div>']))
  });
 let categoryBusy=false;
 async function categoryMutation(work){
@@ -42,7 +42,7 @@ async function submit(f){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -65,9 +65,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-categories-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-categories-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-categories-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-categories-boot-intro-3")+renderTemplate("admin-categories-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

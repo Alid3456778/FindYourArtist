@@ -9,27 +9,27 @@ async function refresh(){
 
 const pageView=()=>{
  const o=currentOrder();
- if(!o||o.artist!==me?.artistId)return missingPageView();
+ if(!o||o.artist!==me?.artistId)return showPageMessage(missingPageView());
  const form=o.status==='Confirmed'&&o.canComplete&&!o.cancelRequested?renderTemplate("partner-order-form", {
   o_id_1: esc(o.id)
  }):'';
- return renderTemplate("partner-order-pageview-intro", {
-  Order_esc_o_id_1: 'Order '+esc(o.id)
- })+renderTemplate("partner-order-pageview", {
-  o_service_1: esc(o.service),
-  item_details: serviceBreakdown(o,'partner-order-service-line'),
-  surcharge_details: o.surcharge?renderTemplate('partner-order-surcharge-line',{surcharge:money(o.surcharge)}):'',
-  status_o_status_2: status(o.status),
-  o_date_o_time_3: esc(o.date+' · '+o.time),
-  content_4: personFor(o).address?renderTemplate("partner-order-pageview-item", {
+ return bindPage({
+  "order-number": 'Order '+esc(o.id)
+ ,
+  "services": esc(o.service),
+  "service-lines": serviceBreakdown(o,'partner-order-service-line'),
+  "surcharge": o.surcharge?renderTemplate('partner-order-surcharge-line',{surcharge:money(o.surcharge)}):'',
+  "status": status(o.status),
+  "appointment-time": esc(o.date+' · '+o.time),
+  "customer-address": personFor(o).address?renderTemplate("partner-order-pageview-item", {
   o_name_1: esc(o.name),
   personFor_o_address_2: esc(personFor(o).address)
  }):'',
-  balanceRemaining_o_5: money(balanceRemaining(o)),
-  content_6: o.status==='Confirmed'&&o.cancelRequested?renderTemplate("partner-order-pageview-item-2"):'',
-  content_7: o.status==='Confirmed'&&!o.canComplete&&!o.cancelRequested?renderTemplate("partner-order-pageview-item-3"):'',
-  form_8: form
- })+renderTemplate("partner-order-complete-dialog");
+  "balance": money(balanceRemaining(o)),
+  "cancellation-notice": o.status==='Confirmed'&&o.cancelRequested?renderTemplate("partner-order-pageview-item-2"):'',
+  "completion-notice": o.status==='Confirmed'&&!o.canComplete&&!o.cancelRequested?renderTemplate("partner-order-pageview-item-3"):'',
+  "complete-button": form
+ });
 };
 async function perform(e){
  const b=e.target.closest('[data-action]');
@@ -54,8 +54,8 @@ async function submit(f){
 }
 
 function render(){
- main.innerHTML=pageView();
- $('#completeOrderDialog')?.addEventListener('cancel',e=>{if($('button[type=submit]',e.currentTarget)?.disabled)e.preventDefault();});
+ if(!pageView())return;
+
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -73,14 +73,16 @@ main.addEventListener('submit',async e=>{
  try{await submit(f);}catch(err){const inline=$('.completion-error',f);if(inline){inline.textContent=err.message;inline.hidden=false;}else toast(err.message);}finally{if(b)b.disabled=false;}
 });
 
+$('#completeOrderDialog')?.addEventListener('cancel',e=>{if($('button[type=submit]',e.currentTarget)?.disabled)e.preventDefault();});
+
 async function boot(){
  try{
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='partner'){renderShell();main.innerHTML=renderTemplate("partner-order-boot-intro");return;}
+  if(me?.role!=='partner'){renderShell();showPageMessage(renderTemplate("partner-order-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("partner-order-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("partner-order-boot-intro-3")+renderTemplate("partner-order-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

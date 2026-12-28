@@ -1,0 +1,94 @@
+<!-- Shared editable header/footer source. Run node scripts/sync-shell.cjs after editing. No runtime HTTP fetch. -->
+<template id="header-public">
+<header id="header" class="top"><div class="wrap"><a class="brand" href="index.html"><img src="assets/brand-mark.webp" alt="" width="206" height="177"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>
+<nav class="nav" aria-label="Main">
+<a href="index.html"><span>Home</span></a>
+<a href="artists.html"><span>Artists</span></a>
+<a href="about.html"><span>About</span></a>
+<a href="contact.html"><span>Contact</span></a>
+<a href="bookings.html"><span>Bookings</span></a>
+</nav>
+<a class="btn primary header-signin" href="login.html" data-auth-guest hidden>Sign in</a>
+<div class="header-account" data-auth-member hidden><a class="btn header-profile" href="account.html" data-profile-link><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg> Profile</a><button type="button" class="btn" data-action="logout">Sign out</button></div>
+</div></header>
+</template>
+<template id="mobile-public">
+<nav class="mobile" aria-label="Mobile">
+<a href="index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg><span>Home</span></a>
+<a href="artists.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-15a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 5v2"/></svg><span>Artists</span></a>
+<a href="bookings.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg><span>Bookings</span></a>
+<a href="login.html" data-auth-guest hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M5 12h11m-4-4 4 4-4 4"/></svg><span>Sign in</span></a>
+<a href="account.html" data-auth-member data-profile-link hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span>Profile</span></a>
+</nav>
+</template>
+<template id="header-admin">
+<header id="header" class="top"><div class="wrap"><a class="brand" href="index.html"><img src="assets/brand-mark.webp" alt="" width="206" height="177"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>
+<span class="tag">Admin</span>
+<a class="btn primary header-signin" href="login.html" data-auth-guest hidden>Sign in</a>
+<div class="header-account" data-auth-member hidden><a class="btn header-profile" href="account.html" data-profile-link><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg> Profile</a><button type="button" class="btn" data-action="logout">Sign out</button></div>
+</div></header>
+</template>
+<template id="sidebar-admin">
+<nav class="side" aria-label="admin pages"><div class="eyebrow">admin workspace</div>
+<a href="admin-dashboard.html"><span>Dashboard</span></a>
+<a href="admin-partners.html"><span>Partners</span></a>
+<a href="admin-categories.html"><span>Categories</span></a>
+<a href="admin-orders.html"><span>Orders</span></a>
+<a href="admin-users.html"><span>Customers</span></a>
+<a href="admin-reviews.html"><span>Reviews</span></a>
+</nav>
+</template>
+<template id="mobile-admin">
+<nav class="mobile" aria-label="Mobile">
+<a href="admin-dashboard.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg><span>Dashboard</span></a>
+<a href="admin-partners.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-15a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 5v2"/></svg><span>Partners</span></a>
+<a href="admin-orders.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg><span>Orders</span></a>
+<a href="login.html" data-auth-guest hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M5 12h11m-4-4 4 4-4 4"/></svg><span>Sign in</span></a>
+<a href="account.html" data-auth-member data-profile-link hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span>Profile</span></a>
+</nav>
+</template>
+<template id="header-partner">
+<header id="header" class="top"><div class="wrap"><a class="brand" href="index.html"><img src="assets/brand-mark.webp" alt="" width="206" height="177"><span class="wordmark">Find Your <i>Artist</i><small>Your artist. Your style. Your choice.</small></span></a>
+<span class="tag">Partner</span>
+<a class="btn primary header-signin" href="login.html" data-auth-guest hidden>Sign in</a>
+<div class="header-account" data-auth-member hidden><a class="btn header-profile" href="account.html" data-profile-link><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg> Profile</a><button type="button" class="btn" data-action="logout">Sign out</button></div>
+</div></header>
+</template>
+<template id="sidebar-partner">
+<nav class="side" aria-label="partner pages"><div class="eyebrow">partner workspace</div>
+<a href="partner-orders.html"><span>Orders</span></a>
+<a href="partner-schedule.html"><span>Schedule</span></a>
+<a href="partner-profile.html"><span>Profile</span></a>
+</nav>
+</template>
+<template id="mobile-partner">
+<nav class="mobile" aria-label="Mobile">
+<a href="partner-orders.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg><span>Orders</span></a>
+<a href="partner-schedule.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Schedule</span></a>
+<a href="login.html" data-auth-guest hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M5 12h11m-4-4 4 4-4 4"/></svg><span>Sign in</span></a>
+<a href="account.html" data-auth-member data-profile-link hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span>Profile</span></a>
+</nav>
+</template>
+<template id="footer-content">
+<div class="wrap site-footer-wrap">
+<div class="site-footer-brand"><a class="brand footer-logo" href="index.html"><img src="assets/brand-art.webp" alt="Find Your Artist" width="450" height="393" loading="lazy" decoding="async"></a><p>At-home beauty services in Pune. Find an artist for everyday care or your next special occasion.</p></div>
+<nav class="site-footer-links" aria-label="Footer">
+<div><h2>Explore</h2><ul><li><a href="artists.html">Find an artist</a></li><li><a href="index.html#fya-how-title">How it works</a></li><li><a href="about.html">About us</a></li></ul></div>
+<div><h2>Support</h2><ul><li><a href="contact.html">Contact</a></li><li data-auth-guest hidden><a href="login.html">Sign in</a></li><li data-auth-member hidden><a href="account.html" data-profile-link>My profile</a></li><li><a href="policy.html#cancellations">Cancellations and refunds</a></li></ul></div>
+<div><h2>Policies</h2><ul><li><a href="policy.html#terms">Terms and conditions</a></li><li><a href="policy.html#privacy">Privacy</a></li></ul></div>
+</nav>
+<section class="site-footer-contact" aria-labelledby="footer-contact-title"><h2 id="footer-contact-title">Get in touch</h2><ul class="contact-channels">
+<li><a href="https://www.instagram.com/findyourartist.in/" aria-label="Instagram @findyourartist.in"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/></svg></span><span class="channel-label">@findyourartist.in</span></a></li>
+<li><a href="mailto:findyourartist.in@gmail.com" aria-label="Email findyourartist.in@gmail.com"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="channel-label">findyourartist.in@gmail.com</span></a></li>
+<li><a href="tel:+919766887759" aria-label="Call +91 97668 87759"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2a12 12 0 0 1-6-6l2-2Z"/></svg></span><span class="channel-label">+91 97668 87759</span></a></li>
+</ul></section>
+</div>
+<div class="wrap site-footer-bottom"><small>© <span data-copyright-year>2026</span> Find Your Artist</small><small>At-home beauty in Pune</small></div>
+</template>
+<template id="contact-channels">
+<ul class="contact-channels">
+<li><a href="https://www.instagram.com/findyourartist.in/" aria-label="Instagram @findyourartist.in"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/></svg></span><span class="channel-label">@findyourartist.in</span></a></li>
+<li><a href="mailto:findyourartist.in@gmail.com" aria-label="Email findyourartist.in@gmail.com"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="channel-label">findyourartist.in@gmail.com</span></a></li>
+<li><a href="tel:+919766887759" aria-label="Call +91 97668 87759"><span class="channel-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2a12 12 0 0 1-6-6l2-2Z"/></svg></span><span class="channel-label">+91 97668 87759</span></a></li>
+</ul>
+</template>

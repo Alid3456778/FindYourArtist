@@ -7,11 +7,6 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const pageView=()=>renderTemplate("login-pageview-intro")+renderTemplate("login-pageview", {
-  content_1: esc(''),
-  content_2: esc(''),
-  authLink_register_3: authLink('register')
- });
 async function perform(e){
  const b=e.target.closest('[data-action]');
  if(!b)return;
@@ -27,10 +22,6 @@ async function submit(f){
  }
 }
 
-function render(){
- main.innerHTML=pageView();
-}
-
 main.addEventListener('click',e=>{
  const preview=e.target.closest('[data-preview-photo]');
  if(preview){showPhoto(preview);return;}
@@ -44,12 +35,10 @@ main.addEventListener('submit',async e=>{
 });
 
 async function boot(){
- try{
-  await refresh();
-  main.removeAttribute('aria-busy');
-  if(me){location.replace(postAuthRoute());return;}
-  renderShell();render();
-
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("login-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ try{await refresh();}catch(error){ renderShell();toast('This form is unavailable right now. Please reload the page.');return;}
+ if(me){location.replace(postAuthRoute());return;}
+ renderShell();
+ $('.auth-alt a').href=authLink('register');
+ $$('[data-form] button').forEach(b=>b.disabled=false);
 }
 boot();

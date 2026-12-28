@@ -39,8 +39,8 @@ const bookingRows=(items=orders,context='admin')=>items.map(o=>[context==='partn
   o_customer_address_1: esc(o.customer.address)
  }):''
  }):'Hidden until confirmed'):esc(o.name),esc(o.service),esc(o.date+' · '+o.time),money(o.total),...(context==='admin'?[money(advancePaid(o)),money(balanceRemaining(o))]:[]),status(context==='admin'?adminOrderStatus(o.status):o.status),...(context==='admin'?[renderTemplate("admin-dashboard-bookingrows-3", {
-  content_1: action('Details','order:'+o.id),
-  content_2: o.status==='Completed'&&!o.balance?action('Record balance','balance:'+o.id):''
+  content_1: renderTemplate("admin-dashboard-button-details",{action:esc('order:'+o.id)}),
+  content_2: o.status==='Completed'&&!o.balance?renderTemplate("admin-dashboard-button-record-balance",{action:esc('balance:'+o.id)}):''
  })]:[])]);
 const metrics={advance:{scope:'total',month:dateISO(new Date()).slice(0,7)},completed:{scope:'total',month:dateISO(new Date()).slice(0,7)}};
 function metricValue(key,m){
@@ -48,41 +48,15 @@ function metricValue(key,m){
  return subset.reduce((sum,o)=>sum+(key==='advance'?advancePaid(o):o.total),0);
 }
 const periodLabel=m=>m.scope==='total'?'All appointments':m.month?new Date(m.month+'-01T00:00:00Z').toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'}):'No month selected';
-const metricCard=(key,label)=>{
- const m=metrics[key];
- return renderTemplate("admin-dashboard-metriccard", {
-  key_1: key,
-  content_2: icon(key==='advance'?'wallet':'calendar'),
-  key_3: key,
-  label_4: label,
-  key_5: key,
-  metricValue_key_m_6: money(metricValue(key,m)),
-  key_7: key,
-  periodLabel_m_8: periodLabel(m),
-  label_9: label,
-  content_10: [['total','Total'],['monthly','Monthly']].map(([v,copy])=>renderTemplate("admin-dashboard-metriccard-item", {
-  key_1: key,
-  v_2: v,
-  m_scope_v_checked_3: m.scope===v?'checked':'',
-  copy_4: copy
- })).join(''),
-  key_11: key,
-  m_scope_total_hidden_12: m.scope==='total'?'hidden':'',
-  content_13: field('Appointment month','month-'+key,'month',m.month)
- });
-};
-const pageView=()=>renderTemplate("admin-dashboard-pageview-intro")+
-renderTemplate("admin-dashboard-pageview", {
-  content_1: orders.filter(o=>o.dateKey===puneDate()&&paidStatuses.includes(o.status)).length,
-  artists_filter_canBook_length_2: artists.filter(canBook).length,
-  metricCard_advance_Confirmed_advance_3: metricCard('advance','Confirmed advance'),
-  metricCard_completed_Completed_value_4: metricCard('completed','Completed value'),
-  content_5: table(adminOrderHeads,bookingRows(orders.slice(0,5))),
-  content_6: artists.filter(a=>Number(a.reviews)>0).sort((a,b)=>Number(b.rating)-Number(a.rating)||Number(b.reviews)-Number(a.reviews)).slice(0,3).map(a=>renderTemplate("admin-dashboard-pageview-item", {
+const pageView=()=>bindPage({
+  "appointments-today": orders.filter(o=>o.dateKey===puneDate()&&paidStatuses.includes(o.status)).length,
+  "active-partners": artists.filter(canBook).length,
+  "recent-bookings": table(adminOrderHeads,bookingRows(orders.slice(0,5))),
+  "top-partners": artists.filter(a=>Number(a.reviews)>0).sort((a,b)=>Number(b.rating)-Number(a.rating)||Number(b.reviews)-Number(a.reviews)).slice(0,3).map(a=>renderTemplate("admin-dashboard-pageview-item", {
   a_name_1: esc(a.name),
   a_rating_New_2: esc(a.rating??"New")
  })).join(''),
-  content_7: log.slice(0,5).map(e=>renderTemplate("admin-dashboard-pageview-item-2", {
+  "admin-activity": log.slice(0,5).map(e=>renderTemplate("admin-dashboard-pageview-item-2", {
   content_1: esc(typeof e==='string'?e:e.action||'Updated')
  })).join('')||renderTemplate("admin-dashboard-pageview-item-3")
  });
@@ -105,7 +79,15 @@ if(/^(scope|month)-(advance|completed)$/.test(name)){
 });
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
+ for(const key of ['advance','completed']){
+  const m=metrics[key];
+  $('[name="scope-'+key+'"][value="'+m.scope+'"]').checked=true;
+  $('[name="month-'+key+'"]').value=m.month;
+  $('#metric-month-'+key).hidden=m.scope!=='monthly';
+  $('#metric-'+key).textContent=money(metricValue(key,m));
+  $('#metric-period-'+key).textContent=periodLabel(m);
+ }
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -123,9 +105,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-dashboard-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-dashboard-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-dashboard-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-dashboard-boot-intro-3")+renderTemplate("admin-dashboard-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

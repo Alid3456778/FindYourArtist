@@ -22,39 +22,38 @@ const checkingBookingView=()=>bookingCheckExpired?
   content_1: esc(bookingCheckMessage||'If you paid, don’t pay again yet. Check My bookings or contact support with the reference below.'),
   bookingId_q_get_id_2: esc(bookingId(q.get('id'))),
   paymentReference_3: paymentReference(),
-  content_4: btn('Check again','booking.html?id='+encodeURIComponent(bookingId(q.get('id')))+'&check=1',''),
+  content_4: renderTemplate("booking-link-check-again",{url:esc('booking.html?id='+encodeURIComponent(bookingId(q.get('id')))+'&check=1')}),
   supportBlock_5: supportBlock()
  }):
  renderTemplate("booking-checkingbookingview-2", {
   content_1: brushLoader('Checking for booking confirmation…'),
   paymentReference_2: paymentReference()
  });
-const pageView=()=>{const o=currentOrder();if(!o)return checkingBooking?checkingBookingView():missingPageView();const done=o.status==='Completed';return renderTemplate("booking-pageview", {
-  content_1: o.status==='Confirmed'?renderTemplate("booking-pageview-item"):'',
-  o_id_2: esc(o.id),
-  content_3: o.status==='Confirmed'?renderTemplate("booking-pageview-item-2"):'Booking details',
-  status_o_status_4: status(o.status),
-  content_5: o.status==='Confirmed'&&o.cancelRequested?renderTemplate("booking-pageview-item-3"):'',
-  content_6: artistPortrait({name:o.artistName||artistBy(o.artist).name,profilePhoto:o.artistPhoto},'booking-portrait',false,false),
-  o_service_7: esc(o.service),
-  item_details: serviceBreakdown(o,'booking-service-line'),
-  surcharge_details: o.surcharge?renderTemplate('booking-surcharge-line',{surcharge:money(o.surcharge)}):'',
-  content_8: esc(o.artistName||artistBy(o.artist).name),
-  o_date_o_time_9: esc(o.date+' · '+o.time),
-  content_10: esc(personFor(o).address||'Address not recorded'),
-  o_total_11: money(o.total),
-  advancePaid_o_12: money(advancePaid(o)),
-  balanceRemaining_o_13: money(balanceRemaining(o)),
-  content_14: o.refundAmount!=null?renderTemplate("booking-pageview-item-4", {
+const pageView=()=>{const o=currentOrder();if(!o)return showPageMessage(checkingBooking?checkingBookingView():missingPageView());const done=o.status==='Completed';return bindPage({
+  "confirmation-symbol": o.status==='Confirmed'?renderTemplate("booking-pageview-item"):'',
+  "booking-number": esc(o.id),
+  "heading": o.status==='Confirmed'?renderTemplate("booking-pageview-item-2"):'Booking details',
+  "status": status(o.status),
+  "cancellation-notice": o.status==='Confirmed'&&o.cancelRequested?renderTemplate("booking-pageview-item-3"):'',
+  "artist-portrait": artistPortrait({name:o.artistName||artistBy(o.artist).name,profilePhoto:o.artistPhoto},'booking-portrait',false,false),
+  "services": esc(o.service),
+  "service-lines": serviceBreakdown(o,'booking-service-line'),
+  "surcharge": o.surcharge?renderTemplate('booking-surcharge-line',{surcharge:money(o.surcharge)}):'',
+  "artist-name": esc(o.artistName||artistBy(o.artist).name),
+  "appointment-time": esc(o.date+' · '+o.time),
+  "service-address": esc(personFor(o).address||'Address not recorded'),
+  "total": money(o.total),
+  "advance": money(advancePaid(o)),
+  "balance": money(balanceRemaining(o)),
+  "refund-line": o.refundAmount!=null?renderTemplate("booking-pageview-item-4", {
   o_refundAmount_1: money(o.refundAmount)
  }):'',
-  supportBlock_15: supportBlock(),
-  content_16: advancePaid(o)>0?btn('Download receipt','/api/bookings/'+encodeURIComponent(o.id)+'/receipt',''):'',
-  content_17: o.status==='Confirmed'&&!o.cancelRequested?action('Request cancellation','cancel:'+o.id):'',
-  content_18: done?renderTemplate("booking-pageview-item-5", {
+  "booking-support": supportBlock(),
+  "receipt-url": '/api/bookings/'+encodeURIComponent(o.id)+'/receipt',
+  "cancel-action": 'cancel:'+o.id,
+  "review-section": done?renderTemplate("booking-pageview-item-5", {
   content_1: (o.reviewed||reviews.some(r=>r.order===o.id||r.bookingId===o.id))?renderTemplate("booking-pageview-item-item"):renderTemplate("booking-pageview-item-item-2", {
-  o_id_1: esc(o.id),
-  select_Rating_rating_2: select('Rating','rating',['5','4','3','2','1'],'5')
+  o_id_1: esc(o.id)
  })
  }):''
  })};
@@ -92,7 +91,10 @@ async function submit(f){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
+ const o=currentOrder();
+ $('#downloadReceipt').hidden=advancePaid(o)<=0;
+ $('#requestCancellation').hidden=o.status!=='Confirmed'||!!o.cancelRequested;
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);
@@ -113,9 +115,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='customer'){renderShell();main.innerHTML=renderTemplate("booking-boot-intro");return;}
+  if(me?.role!=='customer'){renderShell();showPageMessage(renderTemplate("booking-boot-intro"));return;}
   renderShell();render();pollBooking();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("booking-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("booking-boot-intro-3")+renderTemplate("booking-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

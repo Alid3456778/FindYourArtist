@@ -9,7 +9,6 @@ async function refresh(){
 
 let leaveMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 let pendingDays=new Set();
-const leaveWidget=()=>renderTemplate("partner-schedule-leavewidget");
 function renderLeaveCalendar(){
  const node=$('#leaveCalendar');if(!node)return;
  const year=leaveMonth.getFullYear(),month=leaveMonth.getMonth(),today=puneDate(),blank=(leaveMonth.getDay()+6)%7,last=new Date(year,month+1,0).getDate();
@@ -37,13 +36,12 @@ function renderLeaveCalendar(){
  })).join('')
  });
 }
-const pageView=()=>renderTemplate("partner-schedule-pageview-intro")+renderTemplate("partner-schedule-pageview", {
-  content_1: orders.filter(o=>o.artist===me?.artistId&&o.dateKey>=puneDate()&&o.status==='Confirmed').map(o=>renderTemplate("partner-schedule-pageview-item", {
+const pageView=()=>bindPage({
+  "upcoming-orders": orders.filter(o=>o.artist===me?.artistId&&o.dateKey>=puneDate()&&o.status==='Confirmed').map(o=>renderTemplate("partner-schedule-pageview-item", {
   encodeURIComponent_o_id_1: encodeURIComponent(o.id),
   o_service_2: esc(o.service),
   o_date_o_time_3: esc(o.date+' · '+o.time)
- })).join('')||renderTemplate("partner-schedule-pageview-item-2"),
-  leaveWidget_2: leaveWidget()
+ })).join('')||renderTemplate("partner-schedule-pageview-item-2")
  });
 async function perform(e){
  const b=e.target.closest('[data-action]');
@@ -56,7 +54,7 @@ async function perform(e){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
  renderLeaveCalendar();
 }
 
@@ -72,9 +70,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='partner'){renderShell();main.innerHTML=renderTemplate("partner-schedule-boot-intro");return;}
+  if(me?.role!=='partner'){renderShell();showPageMessage(renderTemplate("partner-schedule-boot-intro"));return;}
   renderShell();pendingDays=new Set(leaveSetFor(me?.artistId));render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("partner-schedule-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("partner-schedule-boot-intro-3")+renderTemplate("partner-schedule-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

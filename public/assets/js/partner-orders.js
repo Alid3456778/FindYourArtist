@@ -19,15 +19,9 @@ const bookingRows=(items=orders)=>items.map(o=>[
  }):''
  }):'Hidden until confirmed',
  esc(o.service),esc(o.date+' · '+o.time),money(o.total),status(o.status),
- o.status==='Confirmed'&&o.canComplete&&!o.cancelRequested?action('Complete order','complete:'+o.id,'primary'):'—'
+ o.status==='Confirmed'&&o.canComplete&&!o.cancelRequested?renderTemplate("partner-orders-button-complete-order",{action:esc('complete:'+o.id)}):'—'
 ]);
-const pageView=()=>renderTemplate("partner-orders-pageview-intro")+renderTemplate("partner-orders-pageview", {
-  content_1: ['All',...bookingStatuses].map(s=>renderTemplate("partner-orders-pageview-item", {
-  s_1: s,
-  s_All_2: s==='All',
-  s_3: s
- })).join('')
- })+renderTemplate('partner-orders-complete-dialog');
+const pageView=()=>bindPage();
 const renderPartner=(filter='All')=>{$('#partnerRows').innerHTML=table([...orderHeads,'Actions'],bookingRows(orders.filter(o=>o.artist===me?.artistId&&(filter==='All'||o.status===filter))));};
 async function perform(e){
  const b=e.target.closest('[data-action]');
@@ -53,8 +47,9 @@ async function submit(f){
 }
 
 function render(){
- main.innerHTML=pageView();
- $('#completeOrderDialog')?.addEventListener('cancel',e=>{if($('button[type=submit]',e.currentTarget)?.disabled)e.preventDefault();});
+ if(!pageView())return;
+
+ $$('#partnerFilters button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.action==='partner-filter:All')));
  renderPartner();
 }
 async function reloadState(msg){
@@ -73,14 +68,16 @@ main.addEventListener('submit',async e=>{
  try{await submit(f);}catch(err){const inline=$('.completion-error',f);if(inline){inline.textContent=err.message;inline.hidden=false;}else toast(err.message);}finally{if(b)b.disabled=false;}
 });
 
+$('#completeOrderDialog')?.addEventListener('cancel',e=>{if($('button[type=submit]',e.currentTarget)?.disabled)e.preventDefault();});
+
 async function boot(){
  try{
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='partner'){renderShell();main.innerHTML=renderTemplate("partner-orders-boot-intro");return;}
+  if(me?.role!=='partner'){renderShell();showPageMessage(renderTemplate("partner-orders-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("partner-orders-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("partner-orders-boot-intro-3")+renderTemplate("partner-orders-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

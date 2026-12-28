@@ -248,3 +248,6 @@ body:has(.photo-preview[open]) {overflow:hidden}
 @media print {.toast,.notification-count{display:none!important}}
 
 @media(max-width:390px){.top .brand{gap:4px}.top .brand img{width:34px}.top .brand .wordmark{font-size:1.1rem}}
+
+/* Live HTML page layouts: preserve existing grid/flex children; only data slots update. */
+.page-content {display:contents}

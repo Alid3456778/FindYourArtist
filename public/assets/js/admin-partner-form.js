@@ -22,7 +22,6 @@ function bindMap(){
   unavailable:()=>partnerPinState?'Map imagery is unavailable. Your saved partner location is retained.':'Map imagery is unavailable. Please try again when the map loads to select the partner’s base location.'
  });
 }
-function partnerMapPanel(){return renderTemplate("admin-partner-form-partnermappanel",{location_message:partnerPinState?"Partner base location selected.":"Select the partner’s base location on the map."});}
 const serviceFields=(s=['',''])=>renderTemplate("admin-partner-form-servicefields", {
   s_1: esc(s[0]),
   s_2: esc(s[1]),
@@ -71,16 +70,16 @@ const proofTypes=['Aadhaar (masked)','Driving licence','Other identity document'
 const proofMaxBytes=5*1024*1024;
 const proofMime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',pdf:'application/pdf'};
 let removeProof=false;
-function identityProofPanel(a){
+function identityProofValues(a){
  const proof=a?.idProof;
  const details=proof?((proof.mime==='application/pdf'?'PDF':'Image')+' · '+Math.max(1,Math.round(proof.size/1024))+' KB · Saved '+new Date(proof.uploadedAt).toLocaleDateString('en-IN')):'';
- return renderTemplate("admin-partner-form-identity-proof",{
-  saved_proof:proof?renderTemplate("admin-partner-form-saved-proof",{
+ return {
+  "saved-proof":proof?renderTemplate("admin-partner-form-saved-proof",{
    type:esc(proof.type),details:esc(details),url:'/api/admin/partners/'+encodeURIComponent(a.id)+'/id-proof',
    view_label:proof.mime==='application/pdf'?'Download PDF':'View document'
   }):renderTemplate("admin-partner-form-no-proof"),
-  proof_types:proofTypes.map(type=>'<option value="'+esc(type)+'" '+(proof?.type===type?'selected':'')+'>'+esc(type)+'</option>').join('')
- });
+  "proof-options":'<option value="">Choose a type</option>'+proofTypes.map(type=>'<option value="'+esc(type)+'" '+(proof?.type===type?'selected':'')+'>'+esc(type)+'</option>').join('')
+ };
 }
 function checkProofFile(file){
  const mime=file?.type||proofMime[file?.name.split('.').at(-1).toLowerCase()];
@@ -113,30 +112,26 @@ main.addEventListener('change',e=>{
   message.textContent='Document selected. Save the partner to upload it securely.';
  }catch(error){e.target.value='';message.textContent=error.message+' The existing document, if any, will be kept.';}
 });
-const pageView=()=>{const a=artists.find(x=>x.id===q.get('id'));return renderTemplate("admin-partner-form-pageview-intro", {
-  content_1: a?'Edit partner':'Add partner',
-  partner_code: a?.partnerCode?renderTemplate("admin-partner-form-partner-code",{code:esc(a.partnerCode)}):''
- })+renderTemplate("admin-partner-form-pageview", {
-  a_id_1: esc(a?.id||''),
-  a_name_2: esc(a?.name),
-  a_email_3: esc(a?.email||''),
-  a_phone_4: esc(a?.phone||''),
-  content_5: field('Password','password','password','',`autocomplete="new-password" minlength="12" ${a?'':'required'}`),
-  content_6: select('Category','category',categoryOptions(a),a?.category),
-  a_area_7: esc(a?.area||''),
-  a_radius_10: esc(a?.radius||10),
-  a_years_11: esc(a?.years||1),
-  partnerMapPanel_12: partnerMapPanel(),
-  a_bio_13: esc(a?.bio||''),
-  window_FYAPhotos_markup_a_14: window.FYAPhotos?.markup(a)||'',
-  identity_proof:identityProofPanel(a),
-  content_15: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>renderTemplate("admin-partner-form-pageview-item", {
-  d_1: d,
-  content_2: (a?workdays(a):DEFAULT_DAYS).includes(d)?'checked':'',
-  d_3: d
- })).join(''),
-  content_16: (a?a.services:[undefined]).map(serviceFields).join(''),
-  content_17: (a?hoursFor(a):[undefined]).map(slotFields).join('')
+const pageView=()=>{const a=artists.find(x=>x.id===q.get('id'));return bindPage({
+  "heading": a?'Edit partner':'Add partner',
+  "partner-code": a?.partnerCode?renderTemplate("admin-partner-form-partner-code",{code:esc(a.partnerCode)}):''
+ ,
+  "artist-id": esc(a?.id||''),
+  "name": esc(a?.name),
+  "email": esc(a?.email||''),
+  "phone": esc(a?.phone||''),
+  "category-options": categoryOptions(a).map(o=>{
+   const [value,label]=Array.isArray(o)?o:[o,o];
+   return renderTemplate("admin-partner-form-category-option",{value:esc(value),label:esc(label),selected:value===a?.category?"selected":""});
+  }).join(''),
+  "area": esc(a?.area||''),
+  "radius": esc(a?.radius||10),
+  "experience": esc(a?.years||1),
+  "location-message": partnerPinState?"Partner base location selected.":"Select the partner’s base location on the map.",
+  "biography": esc(a?.bio||''),
+  ...identityProofValues(a),
+  "service-rows": (a?a.services:[undefined]).map(serviceFields).join(''),
+  "slot-rows": (a?hoursFor(a):[undefined]).map(slotFields).join('')
  })};
 function inlineSlotError(text){const el=$('#inlineSlotError');el.hidden=false;el.textContent=text;el.focus();}
 async function perform(e){
@@ -180,8 +175,11 @@ function render(){
  const artist=artists.find(x=>x.id===q.get('id'));
  removeProof=false;
  partnerPinState=pointOf(artist?.lat,artist?.lng);
- main.innerHTML=pageView();
- window.FYAPhotos?.bind(main);
+ if(!pageView())return;
+ $('[name=password]',main).required=!artist;
+ $('[name=password]',main).value='';
+ $$('[name=day]',main).forEach(input=>input.checked=(artist?workdays(artist):DEFAULT_DAYS).includes(input.value));
+ window.FYAPhotos?.initialize(main,artist);
  bindMap();
 }
 
@@ -202,9 +200,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='admin'){renderShell();main.innerHTML=renderTemplate("admin-partner-form-boot-intro");return;}
+  if(me?.role!=='admin'){renderShell();showPageMessage(renderTemplate("admin-partner-form-boot-intro"));return;}
   renderShell();render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("admin-partner-form-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("admin-partner-form-boot-intro-3")+renderTemplate("admin-partner-form-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();

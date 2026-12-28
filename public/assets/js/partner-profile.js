@@ -9,7 +9,6 @@ async function refresh(){
 
 let leaveMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 let pendingDays=new Set();
-const leaveWidget=()=>renderTemplate("partner-profile-leavewidget");
 function renderLeaveCalendar(){
  const node=$('#leaveCalendar');if(!node)return;
  const year=leaveMonth.getFullYear(),month=leaveMonth.getMonth(),today=puneDate(),blank=(leaveMonth.getDay()+6)%7,last=new Date(year,month+1,0).getDate();
@@ -37,27 +36,26 @@ function renderLeaveCalendar(){
  })).join('')
  });
 }
-const pageView=()=>{const a=artistBy(me?.artistId);return renderTemplate("partner-profile-pageview-intro")+renderTemplate("partner-profile-pageview", {
-  content_1: profileImage(a,'Photo for '+a.name,'profile-art',true),
-  a_name_2: esc(a.name),
-  partner_code: esc(a.partnerCode||'Not available'),
-  a_category_a_area_3: esc(a.category+' · '+a.area),
-  a_years_4: esc(a.years||0),
-  a_bio_5: esc(a.bio||''),
-  content_6: workdays(a).join(', ')||'None · unavailable',
-  content_7: hoursFor(a).map(w=>renderTemplate("partner-profile-pageview-item", {
+const pageView=()=>{const a=artistBy(me?.artistId);return bindPage({
+  "profile-portrait": profileImage(a,'Photo for '+a.name,'profile-art',true),
+  "artist-name": esc(a.name),
+  "partner-code": esc(a.partnerCode||'Not available'),
+  "category-area": esc(a.category+' · '+a.area),
+  "experience": esc(a.years||0),
+  "biography": esc(a.bio||''),
+  "working-days": workdays(a).join(', ')||'None · unavailable',
+  "availability": hoursFor(a).map(w=>renderTemplate("partner-profile-pageview-item", {
   slotText_w_1: slotText(w)
  })).join('')||renderTemplate("partner-profile-pageview-item-2"),
-  portfolioImages_a_8: portfolioImages(a),
-  partnerIncome_a_id_9: money(partnerIncome(a.id)),
-  content_10: a.services.map(s=>renderTemplate("partner-profile-pageview-item-3", {
+  "portfolio": portfolioImages(a),
+  "earnings": money(partnerIncome(a.id)),
+  "services": a.services.map(s=>renderTemplate("partner-profile-pageview-item-3", {
   s_1: esc(s[0]),
   s_2: money(s[1])
  })).join(''),
-  content_11: reviews.filter(r=>r.artist===a.name&&!r.hidden).map(r=>renderTemplate("partner-profile-pageview-item-4", {
+  "reviews": reviews.filter(r=>r.artistId===a.id&&!r.hidden).map(r=>renderTemplate("partner-profile-pageview-item-4", {
   r_text_1: esc(r.text)
- })).join('')||renderTemplate("partner-profile-pageview-item-5"),
-  leaveWidget_12: leaveWidget()
+ })).join('')||renderTemplate("partner-profile-pageview-item-5")
  })};
 async function perform(e){
  const b=e.target.closest('[data-action]');
@@ -70,7 +68,7 @@ async function perform(e){
 }
 
 function render(){
- main.innerHTML=pageView();
+ if(!pageView())return;
  renderLeaveCalendar();
 }
 
@@ -86,9 +84,9 @@ async function boot(){
   await refresh();
   main.removeAttribute('aria-busy');
   if(!me){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').at(-1)+location.search));return;}
-  if(me?.role!=='partner'){renderShell();main.innerHTML=renderTemplate("partner-profile-boot-intro");return;}
+  if(me?.role!=='partner'){renderShell();showPageMessage(renderTemplate("partner-profile-boot-intro"));return;}
   renderShell();pendingDays=new Set(leaveSetFor(me?.artistId));render();
 
- }catch(error){main.removeAttribute('aria-busy');renderShell();main.innerHTML=renderTemplate("partner-profile-boot-intro-3")+btn('Reload page',location.pathname+location.search);}
+ }catch(error){main.removeAttribute('aria-busy');renderShell();showPageMessage(renderTemplate("partner-profile-boot-intro-3")+renderTemplate("partner-profile-link-reload-page",{url:esc(location.pathname+location.search)}));}
 }
 boot();
