@@ -35,17 +35,7 @@ function shuffleDirectory(list){
  }catch{/* If storage is unavailable, the catalog is still randomly shuffled. */}
  return shuffled;
 }
-const artistCard=(a)=>renderTemplate("artists-artistcard", {
-  artistPortrait_a_listing_portrait_1: artistPortrait(a,'listing-portrait'),
-  a_name_2: esc(a.name),
-  a_rating_New_3: esc(a.rating??"New"),
-  a_reviews_4: esc(a.reviews||0),
-  a_category_5: esc(a.category),
-  a_area_6: esc(a.area),
-  canBook_a_status_Unavailable_7: canBook(a)?'':status('Unavailable'),
-  content_8: money((a.services.length?Math.min(...a.services.map(s=>s[1])):0)),
-  content_9: renderTemplate("artists-link-view-profile",{url:esc(artistLink(a))})
- });
+const artistCard=(a)=>renderCatalogCard(a,"artists-artistcard");
 const categoryFilterIcon=name=>{
  const key=categoryKey(name);
  return Object.hasOwn(categoryArtwork,key)?renderTemplate("artists-categoryfiltericon", {
@@ -66,8 +56,10 @@ function updateArtists(){
  const query=input.value.trim().toLowerCase();
  const list=(nearby??artists).filter(a=>matchesFilters(a,selectedCat,query));
  $('#browseAll').hidden=nearby===null;
+ $('#resultLocation').textContent=nearby===null?'Pune':'Nearby';
  $('#resultCount').textContent=list.length?list.length+(nearby===null?' Pune':' nearby')+' artist'+(list.length===1?'':'s'):nearby?.length===0?'No artists cover this location yet.':'No artists match your filters.';
  $('#artistList').innerHTML=list.map(a=>artistCard(a)).join('');
+ hydrateCatalogCards($('#artistList'),list);
 }
 async function findNearby(button){
  const status=$('#nearbyStatus');
@@ -101,6 +93,7 @@ async function perform(e){
  if(act==='nearby'){await findNearby(b);return;}
  if(act==='browse-all'){nearby=null;$('#nearbyStatus').textContent='Browsing all Pune artists.';updateArtists();$('[data-action=nearby]').focus();return;}
 }
+installCatalogCards($('#artistList'));
 main.addEventListener('input',e=>{if(e.target.id==='searchArtists')updateArtists();});
 
 function render(){

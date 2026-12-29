@@ -36,4 +36,4 @@ for(const file of fs.readdirSync(root).filter(n=>n.endsWith('.html'))){
  if(check){if(html!==original)throw Error(file+' shared HTML is out of sync. Run node scripts/sync-shell.cjs');}
  else if(html!==original)fs.writeFileSync(filename,html);
 }
-console.log(check?'PASS: all 26 pages match the shared HTML source.':'Shared HTML synced to all 26 pages.');
+console.log(check?'PASS: all 28 pages match the shared HTML source.':'Shared HTML synced to all 28 pages.');

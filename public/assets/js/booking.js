@@ -29,12 +29,14 @@ const checkingBookingView=()=>bookingCheckExpired?
   content_1: brushLoader('Checking for booking confirmation…'),
   paymentReference_2: paymentReference()
  });
+const cancellationText=p=>p&&Number.isInteger(p.percent)&&Number.isSafeInteger(p.amountPaise)?(p.amountPaise===0?'No refund is due.':'Policy refund: '+p.percent+'% of your advance ('+money(p.amountPaise/100)+').'): '';
 const pageView=()=>{const o=currentOrder();if(!o)return showPageMessage(checkingBooking?checkingBookingView():missingPageView());const done=o.status==='Completed';return bindPage({
   "confirmation-symbol": o.status==='Confirmed'?renderTemplate("booking-pageview-item"):'',
   "booking-number": esc(o.id),
   "heading": o.status==='Confirmed'?renderTemplate("booking-pageview-item-2"):'Booking details',
   "status": status(o.status),
-  "cancellation-notice": o.status==='Confirmed'&&o.cancelRequested?renderTemplate("booking-pageview-item-3"):'',
+  "cancellation-notice": o.status==='Confirmed'&&o.cancelRequested?renderTemplate("booking-pageview-item-3",{policy_text:esc(cancellationText(o.cancellationPolicy))}):'',
+  "cancellation-estimate": o.cancellationEstimate?esc("Estimate at page load: "+cancellationText(o.cancellationEstimate)+" Final eligibility is fixed when you submit."):"",
   "artist-portrait": artistPortrait({name:o.artistName||artistBy(o.artist).name,profilePhoto:o.artistPhoto},'booking-portrait',false,false),
   "services": esc(o.service),
   "service-lines": serviceBreakdown(o,'booking-service-line'),
@@ -83,7 +85,7 @@ async function perform(e){
  if(!b)return;
  const [act,val='']=b.dataset.action.split(':'),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
- if(act==='cancel'&&o?.status==='Confirmed'&&!o.cancelRequested&&confirm('Request cancellation? The booking stays confirmed while an admin reviews it.')){await api('/bookings/'+encodeURIComponent(val)+'/cancel','POST');await reloadState('Cancellation requested.');return;}
+ if(act==='cancel'&&o?.status==='Confirmed'&&!o.cancelRequested&&o.canRequestCancellation!==false&&confirm('Request cancellation? '+(o.cancellationEstimate?cancellationText(o.cancellationEstimate)+' Final eligibility is fixed when you submit. ':'')+'The booking stays confirmed while an admin reviews it.')){await api('/bookings/'+encodeURIComponent(val)+'/cancel','POST');await reloadState('Cancellation requested.');return;}
 }
 async function submit(f){
  const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
@@ -94,7 +96,8 @@ function render(){
  if(!pageView())return;
  const o=currentOrder();
  $('#downloadReceipt').hidden=advancePaid(o)<=0;
- $('#requestCancellation').hidden=o.status!=='Confirmed'||!!o.cancelRequested;
+ $('#requestCancellation').hidden=o.status!=='Confirmed'||!!o.cancelRequested||o.canRequestCancellation===false;
+ $('#cancellationTerms').hidden=o.status!=='Confirmed';
 }
 async function reloadState(msg){
  await refresh();render();if(msg)toast(msg);

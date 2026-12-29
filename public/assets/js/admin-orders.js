@@ -27,26 +27,29 @@ const staffDateTime=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dat
 function refundReview(o){
  if(o.cancelRejected&&!o.cancelRequestedAt&&['Confirmed','Completed'].includes(o.status))return renderTemplate("admin-orders-rejection-notice");
  const requestedAt=o.cancelRequestedAt||o.cancelledAt;
- const confirmed=new Date(o.confirmedAt||0),cancelled=new Date(requestedAt||0),hours=(+cancelled-+confirmed)/3600000;
+ const confirmed=new Date(o.confirmedAt||0),cancelled=new Date(requestedAt||0);
  const max=Math.max(0,advancePaid(o)-(o.refundAmount||0));
- const isTimed=o.cancelReason==='Customer cancelled'&&o.confirmedAt&&requestedAt&&Number.isFinite(hours)&&hours>=0;
- const share=isTimed?(hours<48?100:hours<168?50:0):null;
- const suggestion=share===null?null:Math.max(0,Math.floor(Math.round(advancePaid(o)*100)*share/100)/100-(o.refundAmount||0));
- if(['Confirmed','Cancelled'].includes(o.status)&&o.cancelRequestedAt&&o.refundStatus!=='Not due'&&share===0)return renderTemplate("admin-orders-refundreview", {
-  content_1: renderTemplate("admin-orders-button-approve-cancellation-without-refund",{action:esc('approve-cancellation:'+o.id)})
- });
+ // Use the server's immutable request-time entitlement, not browser time.
+ const policy=o.cancellationPolicy;
+ const share=Number.isInteger(policy?.percent)&&Number.isSafeInteger(policy?.amountPaise)?policy.percent:null;
+ const suggestion=share===null?null:Math.max(0,policy.amountPaise-Math.round((o.refundAmount||0)*100))/100;
+ const legacy=policy?.version==='confirmation-v1';
  if(o.refundStatus==='Requested')return renderTemplate("admin-orders-refundreview-2", {
   content_1: renderTemplate("admin-orders-button-retry-this-refund",{action:esc('retry-refund:'+o.id)})
  });
- const hint=share===null?'Review the cancellation before entering a refund amount.':share===0?'The customer-cancellation policy gives no refund for this window.':`The policy calls for ${share}% of the advance. Review the suggested amount before issuing it.`;
+ if(['Confirmed','Cancelled'].includes(o.status)&&o.cancelRequestedAt&&(!o.refundStatus||o.refundStatus==='review')&&policy?.amountPaise===0)return renderTemplate("admin-orders-refundreview", {
+  policy_hint: legacy?'This request is being reviewed under the previous confirmation-based policy. No refund is due.':'The cancellation request was received within 48 hours of the appointment start. No refund is due.',
+  content_1: renderTemplate("admin-orders-button-approve-cancellation-without-refund",{action:esc('approve-cancellation:'+o.id)})
+ });
+ const hint=share===null?'Review the cancellation before entering a refund amount.':legacy?`Previous policy at time of request: ${share}% of the advance. The amount is fixed by the recorded request.`:`The appointment-based policy at time of request calls for ${share}% of the advance. The amount is fixed by the recorded request.`;
  return (o.confirmedAt||o.cancelledAt?renderTemplate("admin-orders-refundreview-3", {
   content_1: o.confirmedAt?'Confirmed: '+esc(staffDateTime.format(confirmed))+' IST':'',
   content_2: o.cancelledAt?renderTemplate("admin-orders-refundreview-item")+esc(staffDateTime.format(cancelled))+' IST':''
  }):'')+
-  (max>0&&(!o.refundStatus||o.refundStatus==='review')?renderTemplate("admin-orders-refundreview-4", {
+  (max>0&&(!o.refundStatus||o.refundStatus==='review')&&(share===null||suggestion>0)?renderTemplate("admin-orders-refundreview-4", {
   o_id_1: esc(o.id),
   hint_2: hint,
-  content_3: field('Refund amount (₹)','refundAmount','number',suggestion>0?suggestion:'',`required min="0.01" max="${max}" step="0.01"`)
+  content_3: field('Refund amount (₹)','refundAmount','number',suggestion>0?suggestion:'',share===null?`required min="0.01" max="${max}" step="0.01"`:`required readonly min="${suggestion}" max="${suggestion}" step="0.01"`)
  }):'');
 }
 function showOrder(id){
@@ -97,7 +100,7 @@ async function perform(e){
  const [act,val='']=b.dataset.action.split(':'),o=orders.find(x=>x.id===val);
  if(act==='logout'){await api('/auth/logout','POST');location.href='index.html';return;}
  if(act==='order'){showOrder(val);return;}
- if(act==='approve-cancellation'&&(o?.cancelRequested||o?.cancelRequestedAt)&&confirm('Approve this cancellation without issuing a refund?')){await api('/bookings/'+encodeURIComponent(val)+'/approve-cancellation','POST',{});await reloadState('Cancellation approved.');return;}
+ if(act==='approve-cancellation'&&(o?.cancelRequested||o?.cancelRequestedAt)&&confirm('Approve this cancellation without issuing a refund?')){await api('/bookings/'+encodeURIComponent(val)+'/approve-cancellation','POST',o.cancelRequestedAt?{expectedCancelRequestedAt:o.cancelRequestedAt}:{});await reloadState('Cancellation approved.');return;}
  if(act==='retry-refund'&&o?.refundStatus==='Requested'&&confirm('Retry the same refund request?')){await api('/bookings/'+encodeURIComponent(val)+'/refund','POST',{reason:'Retry recorded refund'});await reloadState('Refund checked.');return;}
  if(act==='balance'&&o&&confirm('Record that the remaining balance was paid directly to the partner?')){await api('/bookings/'+encodeURIComponent(val)+'/balance','POST');await reloadState('Balance payment recorded.');return;}
 }

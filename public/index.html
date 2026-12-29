@@ -14,10 +14,12 @@
     />
     <link rel="stylesheet" href="assets/css/common.css" />
     <link rel="stylesheet" href="assets/css/index.css" />
+<link rel="stylesheet" href="assets/css/artist-cards.css">
     <script src="assets/shared/common.js" defer></script>
     <script src="assets/shared/notifications.js" defer></script>
     <script src="assets/shared/footer.js" defer></script>
-    <script src="assets/js/index.js" defer></script>
+    <script src="assets/shared/artist-cards.js" defer></script>
+<script src="assets/js/index.js" defer></script>
   </head>
   <body data-page="index">
     <a href="#main" class="skip">Skip to content</a>
@@ -129,21 +131,19 @@
 
 
         <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
-        <template id="index-artistcard"
-          ><article class="card listing">
-            {{artistPortrait_a_listing_portrait_1}}
-            <div>
-              <div class="row between"><strong>{{a_name_2}}</strong></div>
-              <div class="rating">
-                ★ {{a_rating_New_3}} <small>({{a_reviews_4}} reviews)</small>
-              </div>
-              <small>{{a_category_5}} · {{a_area_6}}</small
-              >{{canBook_a_status_Unavailable_7}}
-              <div class="price">{{content_8}} <small>onwards</small></div>
-              {{content_9}}
-            </div>
-          </article></template
-        >
+        <template id="index-artistcard"><article class="card catalog-card" data-catalog-card data-artist-id="{{artist_id}}">
+  <div class="catalog-gallery" role="group" aria-label="{{name}} portfolio">
+    <div class="catalog-photo-frame">{{portfolio}}</div>{{gallery_count}}{{controls}}
+  </div>
+  <div class="catalog-card-info">
+    <strong class="catalog-card-name">{{name}}</strong>
+    <span class="catalog-card-category">{{category}}</span>
+    <div class="rating">★ {{rating}} <small>({{reviews}} reviews)</small></div>
+    <span class="catalog-card-experience">{{experience}}</span>
+    <span class="catalog-price">{{price}}</span>
+    <div class="catalog-card-actions">{{availability}}<a class="btn" data-card-link href="{{url}}">View profile <span aria-hidden="true">→</span></a></div>
+  </div>
+</article></template>
 
         <template id="index-categorytile"
           ><a class="card tile category-text-tile" href="{{url_1}}">
@@ -177,7 +177,7 @@
 
 
 <!-- Conditional and repeated links/buttons: edit the visible labels here. -->
-<template id="index-link-view-profile"><a class="btn " href="{{url}}">View profile →</a></template>
+
 </main>
     </div>
     <!-- shared-shell:footer -->

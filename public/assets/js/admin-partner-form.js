@@ -99,7 +99,16 @@ async function proofForSave(form){
  });
  return {idProof:{type,data:'data:'+mime+';base64,'+base64}};
 }
+function updateDisplayPriceFields(){
+ const mode=$('#displayPriceMode').value,custom=mode!=='auto',range=mode==='range';
+ $('#displayPriceFields').hidden=!custom;
+ $('#displayPriceMaxField').hidden=!range;
+ const min=$('[name=displayPriceMin]'),max=$('[name=displayPriceMax]');
+ min.disabled=!custom;min.required=custom;
+ max.disabled=!range;max.required=range;
+}
 main.addEventListener('change',e=>{
+ if(e.target.name==='displayPriceMode'){updateDisplayPriceFields();return;}
  if(e.target.name!=='idProofFile')return;
  const file=e.target.files[0];if(!file)return;
  const message=$('#idProofStatus');
@@ -156,6 +165,9 @@ async function submit(f){
  if(f.dataset.form==='partner'){
   if(!v('category'))throw Error('Add a category in Admin → Categories first.');
   const services=d.getAll('svc').map((name,i)=>[name.trim(),Number(d.getAll('price')[i]),Number(d.getAll('maxQuantity')[i])]);
+  const priceMode=v('displayPriceMode'),min=Number(v('displayPriceMin')),max=Number(v('displayPriceMax'));
+  if(priceMode==='range'&&max<min)throw Error('Ending price must be greater than or equal to starting price.');
+  const displayPrice=priceMode==='starting'?{mode:'starting',min}:priceMode==='range'?{mode:'range',min,max}:null;
   const days=d.getAll('day'),starts=readSlotClock(d,'slotStart'),ends=readSlotClock(d,'slotEnd'),periods=d.getAll('slotPeriod'),ids=d.getAll('slotId');
   const slots=starts.map((start,i)=>({id:ids[i]||('slot-'+Date.now()+'-'+i),start,end:ends[i],period:PERIODS.includes(periods[i])?periods[i]:'',surcharge:Number(d.getAll('slotSurcharge')[i]||0)})).sort((a,b)=>minOf(a.start)-minOf(b.start));
   $('#inlineSlotError').hidden=true;
@@ -165,7 +177,7 @@ async function submit(f){
   if(!partnerPinState){const label=$('#partnerPinLabel');label.textContent='Select the partner’s base location on the map before saving.';label.scrollIntoView({block:'center'});throw Error(label.textContent);}
   const photoData=window.FYAPhotos?.data(f)||{};
   const privateProof=await proofForSave(f);
-  const body={...photoData,...privateProof,name:v('name'),email:v('email'),phone:v('phone'),password,bio:v('bio'),category:v('category'),area:v('area'),radius:Number(v('radius')),years:Number(v('years')),lat:partnerPinState.lat,lng:partnerPinState.lng,days,services,slots};
+  const body={...photoData,...privateProof,name:v('name'),email:v('email'),phone:v('phone'),password,bio:v('bio'),category:v('category'),area:v('area'),radius:Number(v('radius')),years:Number(v('years')),lat:partnerPinState.lat,lng:partnerPinState.lng,days,services,slots,displayPrice};
   const id=f.dataset.id;await api('/admin/partners'+(id?'/'+encodeURIComponent(id):''),id?'PUT':'POST',body);
   location.href='admin-partners.html';
  }
@@ -178,7 +190,13 @@ function render(){
  if(!pageView())return;
  $('[name=password]',main).required=!artist;
  $('[name=password]',main).value='';
+ $('#partner-password-edit-hint').hidden=!artist;
+ $('[name=password]',main).setAttribute('aria-describedby','partner-password-hint'+(artist?' partner-password-edit-hint':''));
  $$('[name=day]',main).forEach(input=>input.checked=(artist?workdays(artist):DEFAULT_DAYS).includes(input.value));
+ $('#displayPriceMode').value=artist?.displayPrice?.mode||'auto';
+ $('[name=displayPriceMin]').value=artist?.displayPrice?.min??'';
+ $('[name=displayPriceMax]').value=artist?.displayPrice?.max??'';
+ updateDisplayPriceFields();
  window.FYAPhotos?.initialize(main,artist);
  bindMap();
 }

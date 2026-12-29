@@ -30,6 +30,7 @@
 <nav class="side" aria-label="admin pages"><div class="eyebrow">admin workspace</div>
 <a href="admin-dashboard.html"><span>Dashboard</span></a>
 <a href="admin-partners.html" aria-current="page"><span>Partners</span></a>
+<a href="admin-partner-interests.html"><span>Interested partners</span></a>
 <a href="admin-categories.html"><span>Categories</span></a>
 <a href="admin-orders.html"><span>Orders</span></a>
 <a href="admin-users.html"><span>Customers</span></a>
@@ -47,7 +48,15 @@
 <form class="form" data-form="partner" data-id="" data-bind-data-id="artist-id">
   <section class="card form">
   <h2>1. Partner details</h2>
-  <div class="grid g2"><label>Name<input name="name" type="text" value="" data-bind-value="name" required></label><label>Email<input name="email" type="email" value="" data-bind-value="email" required></label><label>Phone<input name="phone" type="tel" value="" data-bind-value="phone" required></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Category<select name="category" data-bind-html="category-options"></select></label><label>Base area<input name="area" type="text" value="" data-bind-value="area" required></label><label>Service radius (km)<input name="radius" type="number" value="" data-bind-value="radius" min="1" required></label><label>Experience (years)<input name="years" type="number" value="" data-bind-value="experience" min="0" required></label></div><div class="place-map" id="partnerMap" aria-label="Partner base location map"></div>
+  <div class="grid g2"><label>Name<input name="name" type="text" value="" data-bind-value="name" required></label><label>Email<input name="email" type="email" value="" data-bind-value="email" required></label><label>Phone<input name="phone" type="tel" value="" data-bind-value="phone" required></label><div class="password-field">
+    <label for="partner-password">Password</label>
+    <div class="password-input">
+      <input id="partner-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="partner-password-hint" spellcheck="false" autocapitalize="none">
+      <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" aria-controls="partner-password" title="Show password"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" data-eye-open><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" data-eye-closed hidden><path d="m3 3 18 18M10.1 10.1a2.7 2.7 0 0 0 3.8 3.8M6.5 6.5C3.5 8.5 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.1-1.4M10 5.2a10.8 10.8 0 0 1 2-.2c6.4 0 10 7 10 7a17.8 17.8 0 0 1-2.6 3.4"/></svg></button>
+    </div>
+    <small id="partner-password-hint" class="password-hint">8–10 characters or longer (minimum 8).</small>
+    <small class="password-hint" id="partner-password-edit-hint" hidden>Leave blank to keep the current password.</small>
+  </div><label>Category<select name="category" data-bind-html="category-options"></select></label><label>Base area<input name="area" type="text" value="" data-bind-value="area" required></label><label>Service radius (km)<input name="radius" type="number" value="" data-bind-value="radius" min="1" required></label><label>Experience (years)<input name="years" type="number" value="" data-bind-value="experience" min="0" required></label></div><div class="place-map" id="partnerMap" aria-label="Partner base location map"></div>
   <p class="muted" id="partnerPinLabel" aria-live="polite"><!-- bind:location-message --></p>
   <div class="row"><button class="btn" id="partnerCenter" type="button" hidden>Use map center</button></div><label>Short biography<textarea name="bio" maxlength="300" data-bind-value="biography"></textarea></label></section><section class="card form" data-fya-photos>
   <h2>Partner photos</h2>
@@ -80,6 +89,19 @@
   <div class="row between">
   <h2>3. Services</h2><button type="button" class="btn " data-action="add-service">+ Add service</button></div>
   <div id="serviceRows" class="stack" data-bind-html="service-rows"></div></section>
+  <section class="card form" aria-labelledby="display-price-heading">
+    <h2 id="display-price-heading">Display price range</h2>
+    <p class="muted">This is the price shown on the customer-facing artist cards and profile. It does not change individual service charges or booking totals.</p>
+    <label>Price display<select name="displayPriceMode" id="displayPriceMode">
+      <option value="auto">Use service prices automatically</option>
+      <option value="starting">Starting from only</option>
+      <option value="range">Starting and ending</option>
+    </select></label>
+    <div class="grid g2" id="displayPriceFields" hidden>
+      <label>Starting price (₹)<input name="displayPriceMin" type="number" min="0.01" max="1000000" step="0.01" disabled></label>
+      <label id="displayPriceMaxField" hidden>Ending price (₹)<input name="displayPriceMax" type="number" min="0.01" max="1000000" step="0.01" disabled></label>
+    </div>
+  </section>
   <section class="card form" id="partner-slots">
   <div class="row between">
   <h2>4. Appointment slots</h2><button type="button" class="btn " data-action="add-slot">+ Add slot</button></div>

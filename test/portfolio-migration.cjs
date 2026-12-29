@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),sharp=require('sharp');
 const {migratePortfolios,reviewOriginals,sourceURL,readBounded}=require('../lib/portfolio-migration.cjs');
-const old={fileId:'old-photo',url:'https://ik.imagekit.io/fixture/find-your-artist/old.webp'};
+const old={fileId:'old-photo',url:'https://ik.imagekit.io/fixture/find-your-artist/old.webp?updatedAt=1760000000000'};
 const baked={fileId:'baked-photo',url:'https://ik.imagekit.io/fixture/find-your-artist/baked.webp',watermarked:true};
 const proof={fileId:'private-proof',url:'https://ik.imagekit.io/fixture/find-your-artist-private-id-proofs/secret.txt'};
 const snapshot=v=>structuredClone(v);
@@ -35,6 +35,7 @@ async function provider({mismatch=false,badReplacement=false}={}){
  const source=await sharp({create:{width:640,height:480,channels:3,background:'#565f58'}}).webp().toBuffer();
  const files=new Map([[old.fileId,{...old,bytes:source,path:'/find-your-artist/old.webp'}]]);
  const log={uploads:0,downloads:0,deleted:[],calls:[]};
+ const uWithTimestamp=(url,at)=>{const u=new URL(url);u.searchParams.set('updatedAt',at);return u.href;};
  async function fetchImpl(url,opts){
   const u=new URL(url);log.calls.push(u.origin+u.pathname);assert.equal(opts.redirect,'error');
   if(u.origin==='https://api.imagekit.io'){
@@ -46,12 +47,13 @@ async function provider({mismatch=false,badReplacement=false}={}){
    }
    assert.equal(u.pathname,'/v1/files/'+id+'/details');
    if(!file)return Response.json({message:'not-found'},{status:404});
-   return Response.json({fileId:id,fileType:'image',filePath:file.path,size:file.bytes.length,isPrivateFile:false,isPublished:true,url:mismatch&&id===old.fileId?baked.url:file.url});
+   return Response.json({fileId:id,fileType:'image',filePath:file.path,size:file.bytes.length,isPrivateFile:false,isPublished:true,url:mismatch&&id===old.fileId?baked.url:uWithTimestamp(file.url,'1760000123456')});
   }
   if(u.origin==='https://ik.imagekit.io'){
    assert.equal(opts.headers.Authorization,undefined,'no credentials sent to public delivery endpoint');
    assert.equal(u.searchParams.get('tr'),'orig-true');
-   const found=[...files.values()].find(file=>file.url===u.origin+u.pathname);
+   assert.equal(u.searchParams.get('updatedAt'),'1760000123456','use current verified metadata timestamp');
+   const found=[...files.values()].find(file=>{const original=new URL(file.url);return original.origin===u.origin&&original.pathname===u.pathname;});
    if(!found)return new Response(null,{status:404});log.downloads++;
    return new Response(badReplacement&&found.fileId!==old.fileId?source:found.bytes,{headers:{'content-type':'image/webp'}});
   }
@@ -62,7 +64,7 @@ async function provider({mismatch=false,badReplacement=false}={}){
    assert.equal(opts.body.get('overwriteFile'),'false');
    assert.equal(opts.body.get('useUniqueFileName'),'false');
    assert.match(name,/^watermarked-[a-f0-9-]+\.webp$/);
-   const id='new-'+(++log.uploads),path='/find-your-artist/'+name,url='https://ik.imagekit.io/fixture'+path;
+   const id='new-'+(++log.uploads),path='/find-your-artist/'+name,url='https://ik.imagekit.io/fixture'+path+'?updatedAt=1760000123000';
    const bytes=Buffer.from(await opts.body.get('file').arrayBuffer());
    files.set(id,{fileId:id,path,url,bytes});return Response.json({fileId:id,url});
   }
@@ -98,6 +100,13 @@ test('dry-run makes no writes; apply stores actual embedded bytes, retains origi
  f.rows.push({_id:'another',profilePhoto:old,portfolioPhotos:[]});
  const reused=[];await reviewOriginals({db:f.db,report:r=>reused.push(r)});
  assert.equal(reused[0].status,'still-referenced-do-not-delete');
+});
+
+test('accepts ordinary ImageKit cache timestamps but rejects unrelated parameters or destinations',()=>{
+ const base='https://ik.imagekit.io/fixture/find-your-artist/old.webp';
+ assert.equal(sourceURL(base).path,sourceURL(base+'?updatedAt=1760000000000').path);
+ assert.equal(sourceURL(base+'?updatedAt=1760000000000').account,'fixture');
+ for(const suffix of ['?updatedAt=bad','?updatedAt=1760000000000&tr=orig-true','?updatedAt=1&updatedAt=2','?redirect=https://example.test','?ik-s=abc','#bad'])assert.throws(()=>sourceURL(base+suffix),/Unsupported/);
 });
 
 test('rejects arbitrary URLs, mismatched metadata and oversized responses before any upload',async()=>{

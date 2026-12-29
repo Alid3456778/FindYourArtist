@@ -4,7 +4,7 @@ const {join}=require('node:path');
 const input=readFileSync(process.argv[2]||join(__dirname,'../server.js'),'utf8');
 const src=input.slice(input.indexOf('// Razorpay Standard Checkout:'),input.indexOf('// End Razorpay module'));
 assert.ok(src.includes('function installPayments'),'Could not locate the integrated payment code.');
-const {installPayments}=vm.runInThisContext('(function(require){'+src+'\nreturn {installPayments};})')(require);
+const {installPayments,appointmentCancellationPolicy,cancellationPolicyFor}=vm.runInThisContext('(function(require){'+src+'\nreturn {installPayments,appointmentCancellationPolicy,cancellationPolicyFor};})')(require);
 const routes=new Map(), data=new Map(), provider=new Map(), refunds=new Map();
 let providerRefundAttempts=0,failRefund=false, auditCount=0, releases=0;
 const clone=o=>o==null?o:structuredClone(o);
@@ -65,6 +65,20 @@ async function fixtures(status='captured'){
  return {b,p,callback};
 }
 (async()=>{
+ const anchor=new Date('2026-12-29T00:00:00.000Z'),hour=3600000,day=24*hour;
+ for(const [remaining,percent] of [[1,0],[48*hour,0],[48*hour+1,50],[7*day,50],[7*day+1,100],[10*day,100]]){
+  const startAt=new Date(+anchor+remaining),snapshot=appointmentCancellationPolicy(startAt,anchor,50001);
+  assert.equal(snapshot.percent,percent);
+  assert.equal(snapshot.amountPaise,Math.floor(50001*percent/100));
+  const requested={startAt:new Date(+anchor+hour),cancelRequestedAt:anchor,cancelReason:'Customer cancelled',advancePaise:50001,cancellationPolicy:snapshot};
+  assert.deepEqual(cancellationPolicyFor(requested),snapshot,'recorded entitlement does not change if appointment is moved or review is delayed');
+  assert.equal(cancellationPolicyFor({...requested,cancelRequestedAt:new Date(+anchor+1)}),null,'snapshot must match the active request');
+ }
+ assert.equal(appointmentCancellationPolicy(new Date(+anchor-1),anchor,50001),null);
+ for(const [elapsed,percent] of [[hour,100],[48*hour,50],[7*day,0]]){
+  const legacy=cancellationPolicyFor({cancelReason:'Customer cancelled',cancelRequestedAt:anchor,confirmedAt:new Date(+anchor-elapsed),startAt:new Date(+anchor+hour),advancePaise:50001});
+  assert.equal(legacy.version,'confirmation-v1');assert.equal(legacy.percent,percent);
+ }
  let {b,p,callback}=await fixtures('authorized');
  await assert.rejects(verify(b,callback,'other'),e=>e.status===404);
  await assert.rejects(verify(b,{...callback,razorpay_signature:'0'.repeat(64)}),e=>e.status===400);

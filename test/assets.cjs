@@ -47,7 +47,7 @@ for(const file of active){
 }
 // All named page fragments must still have a caller. Booking support is
 // deliberately a separate configurable template, used by the shared helper.
-for(const p of source.filter(p=>p.endsWith('.html'))){
+for(const p of source.filter(p=>p.endsWith('.html')&&path.basename(p)!=='shell.html')){
  const text=fs.readFileSync(p,'utf8');
  const templates=[...text.matchAll(/<(?:template|script)\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(templates).size,templates.length,p+' has duplicate template IDs');

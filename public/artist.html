@@ -30,52 +30,76 @@
 <main id="main" class="wrap pad" tabindex="-1">
 <!-- Edit the fixed page layout, wording, links and controls below. -->
 <div id="page-content" class="page-content" hidden>
-<section class="card artist-profile-card" aria-label="Artist profile">
+<a href="artists.html" class="artist-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Back to artists</a>
+<section class="artist-profile-card" aria-label="Artist profile">
   <div class="artist-profile-heading">
     <!-- bind:profile-portrait -->
-    <h1><!-- bind:artist-name --></h1>
+    <div class="artist-profile-details">
+      <span class="artist-kicker">Your artist. Your style.</span>
+      <h1><!-- bind:artist-name --></h1>
+      <p class="artist-category-pill"><!-- bind:category-icon --><!-- bind:category --></p>
+      <div class="artist-metrics">
+        <p class="rating"><span class="artist-rating-star" aria-hidden="true">★</span> <!-- bind:rating --><span class="artist-rating-count"> (<!-- bind:review-count -->)</span></p>
+        <p class="artist-experience"><!-- bind:experience --></p>
+      </div>
+      <p class="artist-at-home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg> At-home service</p>
+    </div>
   </div>
-  <div class="artist-profile-details">
-    <p class="eyebrow"><!-- bind:category --> artist · <!-- bind:area --></p>
-    <p class="rating">★ <!-- bind:rating --> (<!-- bind:review-count --> reviews)</p>
-    <p class="muted"><!-- bind:experience --> years of experience. At-home appointments for special occasions.</p>
-    <a class="btn primary" id="artistBookLink" href="" data-bind-href="booking-url" hidden>Book now →</a><span class="tag" id="artistUnavailable" hidden>Not taking bookings</span>
+  <p class="artist-bio" id="artistBio"><!-- bind:bio --></p>
+  <div class="artist-booking-bar">
+    <div class="artist-price-block">
+      <span class="artist-price-caption">Estimated price</span>
+      <p class="artist-display-price"><!-- bind:display-price --></p>
+    </div>
+    <div class="artist-booking-action">
+      <a class="btn primary artist-book-button" id="artistBookLink" href="" data-bind-href="booking-url" hidden>Book now <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <a class="artist-time-hint" id="artistTimeHint" href="" data-bind-href="booking-url" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg> Check available times</a>
+      <span class="tag artist-unavailable" id="artistUnavailable" hidden>Not taking bookings</span>
+    </div>
   </div>
 </section>
-<div class="grid g2 artist-profile-content">
-  <div><section class="card section artist-portfolio" aria-label="Portfolio photos">
-  <p class="eyebrow">Portfolio photos</p>
- <div class="grid g2 portfolio-grid" id="artist-portfolio-grid"><!-- bind:portfolio-photos --></div>
- <button type="button" class="btn portfolio-more" data-action="portfolio-more" aria-expanded="false" id="portfolioMore" hidden aria-controls="artist-portfolio-grid"><span>View all</span><svg class="ico disclosure-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></section></div>
-  <div class="stack">
-  <div class="card">
-  <h2>Services</h2><!-- bind:services --></div>
-  <div class="card">
-  <h2>Reviews</h2><!-- bind:reviews --></div></div></div>
+<div class="artist-profile-content">
+<section class="artist-portfolio artist-section" aria-labelledby="portfolioTitle">
+  <div class="artist-section-heading">
+    <h2 id="portfolioTitle">Portfolio</h2>
+    <button type="button" class="artist-section-link" data-action="portfolio-more" id="portfolioMore" hidden aria-haspopup="dialog"><span>View all photos</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+  <div class="portfolio-grid" id="artist-portfolio-grid"><!-- bind:portfolio-photos --></div>
+</section>
+  <section class="artist-section artist-services" aria-labelledby="servicesTitle">
+    <div class="artist-section-heading"><h2 id="servicesTitle">Services</h2><span class="artist-advance"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 22-4-2c-3-2-5-5-5-10V5l9-3 9 3v5c0 5-2 8-5 10zm-4-11 3 3 5-5"/></svg> 20% advance</span></div>
+    <div class="artist-service-list"><!-- bind:services --></div>
+  </section>
+  <section class="artist-section artist-reviews" aria-labelledby="reviewsTitle">
+    <div class="artist-section-heading"><h2 id="reviewsTitle">Reviews</h2><button type="button" class="artist-section-link" id="reviewsMore" data-action="reviews-more" aria-expanded="false" aria-controls="artistReviews" hidden><span>View all reviews</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+    <div class="artist-review-list" id="artistReviews"><!-- bind:reviews --></div>
+  </section>
+</div>
 </div>
 <div id="page-message" class="page-content" hidden></div>
 
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
-<template id="artist-artistportfolio-item"><p class="muted">No portfolio photos yet.</p></template>
-
-
-
-
-
-<template id="artist-pageview-item-item"><strong>{{s_1}}</strong></template>
-
+<!-- Only cloned into the modal when the customer opens a multi-photo portfolio. -->
+<template id="artist-photo-controls">
+  <button type="button" class="gallery-arrow photo-gallery-nav photo-gallery-prev" aria-label="Previous photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12l6 6"/></svg></button>
+  <button type="button" class="gallery-arrow photo-gallery-nav photo-gallery-next" aria-label="Next photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></button>
+  <p class="photo-gallery-count" role="status" aria-live="polite" aria-atomic="true"></p>
+</template>
+<template id="artist-artistportfolio-item"><p class="artist-empty">No portfolio photos yet.</p></template>
+<template id="artist-no-services"><p class="artist-empty">No services listed yet.</p></template>
+<template id="artist-pageview-item-item">
+  <div class="artist-service-row"><span class="artist-service-icon" aria-hidden="true">{{service_icon}}</span><strong>{{s_1}}</strong><span class="service-price">{{price}}</span></div>
+</template>
 <template id="artist-pageview-item">
-<div class="panel row between">
-  <div><strong>{{s_1}}</strong></div>{{content_2}}</div></template>
-
-<template id="artist-pageview-item-2"><p><strong class="rating">{{repeat_r_rating_1}}</strong> {{r_text_2}} <small>· {{r_name_3}}</small></p></template>
-
-<template id="artist-pageview-item-3"><p class="muted">No reviews yet.</p></template>
-
-
-
-
-
+  <a class="artist-service-row" href="{{url}}"><span class="artist-service-icon" aria-hidden="true">{{service_icon}}</span><strong>{{s_1}}</strong><span class="service-price">{{price}}</span><svg class="ico service-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+</template>
+<template id="artist-pageview-item-2">
+  <article class="artist-review {{extra}}">
+    <div class="artist-review-top"><span class="review-avatar" aria-hidden="true">{{initials}}</span><div class="artist-review-person"><strong>{{r_name_3}}</strong><span class="artist-review-stars" aria-label="{{rating}} out of 5 stars">{{repeat_r_rating_1}}</span></div><span class="artist-review-score" aria-hidden="true">{{rating}}.0</span></div>
+    <p>{{r_text_2}}</p>
+  </article>
+</template>
+<template id="artist-pageview-item-3"><p class="artist-empty">No reviews yet.</p></template>
 <template id="artist-initialloading-title-2">Artist <em>profile</em></template>
 
 <template id="artist-initialloading-intro">

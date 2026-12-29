@@ -40,7 +40,7 @@
   <div class="service-breakdown"><!-- bind:service-lines --><!-- bind:surcharge --></div>
   <div class="moneyline"><span>Total</span><strong><!-- bind:total --></strong></div>
   <div class="moneyline"><span>Advance paid</span><strong><!-- bind:advance --></strong></div>
-  <div class="moneyline"><span>Balance remaining</span><strong><!-- bind:balance --></strong></div><!-- bind:refund-line --></div><!-- bind:booking-support --><hr class="divider">
+  <div class="moneyline"><span>Balance remaining</span><strong><!-- bind:balance --></strong></div><!-- bind:refund-line --></div><!-- bind:booking-support --><hr class="divider"><p class="muted" id="cancellationTerms" hidden><!-- bind:cancellation-estimate --> <a href="policy.html#cancellations">Cancellation and refund policy</a></p>
   <div class="row" style="justify-content:center"><a class="btn" id="downloadReceipt" href="" data-bind-href="receipt-url" hidden>Download receipt</a><a class="btn primary" href="bookings.html">My bookings</a><button type="button" class="btn" id="requestCancellation" data-bind-data-action="cancel-action" hidden>Request cancellation</button></div></section><!-- bind:review-section -->
 </div>
 <div id="page-message" class="page-content" hidden></div>
@@ -63,7 +63,7 @@
 
 <template id="booking-pageview-item-2">Booking <em>confirmed!</em></template>
 
-<template id="booking-pageview-item-3"><p class="notice">Cancellation requested. Your booking stays confirmed while the admin reviews it.</p></template>
+<template id="booking-pageview-item-3"><p class="notice">Cancellation requested. Your booking stays confirmed while the admin reviews it. {{policy_text}}</p></template>
 
 <template id="booking-pageview-item-4">
 <div class="moneyline"><span>Refund</span><strong>{{o_refundAmount_1}}</strong></div></template>

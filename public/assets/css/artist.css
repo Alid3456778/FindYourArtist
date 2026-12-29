@@ -1,55 +1,133 @@
-/* artist.html: page-specific overrides. Reusable styles come from common.css. */
-
-.stack {display:grid;gap:18px}
+/* artist.html: mobile-first artist profile. Shared theme and gallery in common.css. */
 .grid {display:grid;gap:18px}
 .g2 {grid-template-columns:repeat(2,minmax(0,1fr))}
-.g4 {grid-template-columns:repeat(4,minmax(0,1fr))}
-.intro p {max-width:55ch}
-.intro {margin-bottom:25px}
-.section {margin-top:40px}
 .card {padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);box-shadow:var(--shadow);min-width:0}
-.profile-art {width:100%;height:350px;border-radius:20px}
-.panel {background:#fff7fa;border:1px solid var(--line);border-radius:14px;padding:14px}
-.form {display:grid;gap:14px}
-.form label {display:grid;gap:5px;font-weight:650;min-width:0}
-.form textarea {min-height:85px}
-.scroll {overflow:auto;max-width:100%}
+.artist-back {display:inline-flex;gap:5px;align-items:center;font-size:.86rem;font-weight:700;margin-bottom:14px;min-height:30px}
+.artist-back .ico {width:16px;height:16px}
+.artist-profile-card {
+ display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px 28px;align-items:center;
+ padding:clamp(20px,3.4vw,38px);border-radius:26px;border:1px solid #eccfdd;
+ background:radial-gradient(circle at 100% 0,#efd0df 0,transparent 44%),linear-gradient(135deg,#fff6fa,#f8e2ed);
+ box-shadow:0 10px 33px #6503350c
+}
+.artist-profile-heading {display:flex;align-items:center;gap:clamp(16px,2vw,28px);min-width:0}
+.profile-portrait {width:clamp(120px,15vw,180px);aspect-ratio:1/1.12;height:auto;flex:none;border-radius:22px;border:3px solid #fff9fc;overflow:hidden;box-shadow:0 5px 18px #6d2b461b}
+.profile-portrait img {object-fit:cover;object-position:center 32%}
+.profile-portrait .artist-placeholder {font-family:Georgia,serif;color:#a1305f;font-size:2rem;background:#f2cfdf}
+.artist-profile-details {min-width:0}
+.artist-kicker {display:block;color:#94375f;text-transform:uppercase;letter-spacing:.13em;font-size:.68rem;font-weight:750;margin-bottom:.3rem}
+.artist-profile-heading h1 {margin:0 0 .6rem;font-size:clamp(1.8rem,3.4vw,3.2rem);line-height:1.06;overflow-wrap:anywhere;color:#54253b}
+.artist-category-pill {display:inline-flex;align-items:center;gap:6px;max-width:100%;color:#8d1b4b;background:#fffbfd;border:1px solid #e8bfd2;border-radius:100px;padding:5px 10px;font-size:.79rem;font-weight:750;margin:0 0 .55rem;overflow-wrap:anywhere}
+.artist-category-pill .ico {width:16px;height:16px}
+.artist-metrics {display:flex;gap:5px 13px;flex-wrap:wrap;align-items:center;margin:.15rem 0 .45rem}
+.artist-metrics p {margin:0;line-height:1.35}
+.artist-rating-star {color:#ca881d;font-size:1.05rem}
+.artist-rating-count {font-weight:550;color:#685460}
+.artist-experience {font-size:.81rem;font-weight:650;color:#614353}
+.artist-at-home {display:flex;align-items:center;gap:5px;margin:0;font-size:.81rem;color:#725567}
+.artist-at-home .ico {width:15px;height:15px;color:#a1305f}
+.artist-bio {grid-column:1;margin:0;color:#59434f;font-size:.94rem;line-height:1.6;overflow-wrap:anywhere;white-space:pre-line;min-width:0}
+.artist-booking-bar {grid-column:2;grid-row:1/span 2;display:grid;align-content:center;gap:17px;border-radius:20px;border:1px solid #e9cbd8;background:#fffafc;padding:22px;min-width:0}
+.artist-price-caption {color:#745364;font-size:.77rem;display:block;font-weight:650;margin-bottom:2px}
+.artist-display-price {font-size:clamp(1.24rem,2.15vw,1.9rem);font-weight:800;color:#84123f;margin:0;overflow-wrap:anywhere;line-height:1.25}
+.artist-booking-action {display:grid;gap:8px;min-width:0}
+.artist-book-button {min-height:48px;justify-content:center;box-shadow:0 6px 14px #9b174d1e}
+.artist-book-button .ico {width:17px}
+.artist-time-hint {display:flex;align-items:center;justify-content:center;gap:5px;color:#755769;font-size:.8rem;line-height:1.35;text-align:center}
+.artist-time-hint .ico {width:15px;height:15px;color:#a1305f}
+.artist-time-hint:hover,.artist-time-hint:focus-visible {text-decoration:underline;text-underline-offset:2px}
+.artist-unavailable {white-space:normal;text-align:center}
+.artist-section {min-width:0}
+.artist-portfolio {grid-column:1/-1;margin:0}
+.artist-section-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:11px}
+.artist-section-heading h2 {font-size:clamp(1.45rem,2.7vw,2rem);color:#53223a;margin:0}
+.artist-section-link {display:inline-flex;min-height:44px;align-items:center;gap:4px;border:none;background:transparent;padding:4px 0 4px 8px;color:var(--wine);font-size:.82rem;font-weight:750}
+.artist-section-link .ico {width:16px;height:16px}
+.portfolio-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px}
+.portfolio-grid .photo-trigger {aspect-ratio:1/1.18;border-radius:15px;overflow:hidden}
+.portfolio-grid .portfolio-extra {display:none}
+.portfolio-grid .photo-trigger>img {height:100%;width:100%;object-fit:cover}
+.portfolio-grid .portfolio-watermarked>img {object-fit:contain}
+.portfolio-grid .photo-zoom {width:26px;height:26px;right:5px;bottom:5px;display:grid;place-content:center}
+.portfolio-grid .photo-zoom .ico {width:13px;height:13px}
+.artist-profile-content {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px;align-items:start;margin-top:28px}
+.artist-advance {display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #eac9d9;background:#fff8fb;color:#8b2b52;border-radius:100px;font-weight:650;font-size:.73rem;white-space:nowrap}
+.artist-advance .ico {width:15px;height:15px}
+.artist-service-list,.artist-review-list {border:1px solid var(--line);border-radius:19px;background:#fff;box-shadow:0 8px 25px #65033507;overflow:hidden}
+.artist-service-row {display:flex;align-items:center;gap:12px;min-height:69px;padding:13px 16px;color:var(--ink)}
+.artist-service-row + .artist-service-row {border-top:1px solid #efdfe7}
+.artist-service-row strong {flex:1;min-width:0;overflow-wrap:anywhere;font-size:.95rem}
+.artist-service-icon {display:grid;place-items:center;flex:none;width:36px;height:36px;background:#fae6ef;border-radius:12px;color:#ae275b}
+.artist-service-icon .ico {width:20px;height:20px}
+.artist-service-row .service-price {font-weight:800;color:#902049;white-space:nowrap;font-size:1rem}
+.service-arrow {width:17px;height:17px;color:#a1305f;flex:none}
+a.artist-service-row:hover {background:#fff5fa}
+a.artist-service-row:focus-visible {outline-offset:-4px}
+.artist-review {padding:16px;min-width:0}
+.artist-review + .artist-review {border-top:1px solid #efdfe7}
+.artist-review-top {display:flex;align-items:center;gap:10px}
+.review-avatar {width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:#f5d8e5;color:#9c2b57;font-weight:750;font-size:.78rem}
+.artist-review-person {display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;overflow-wrap:anywhere;font-size:.9rem}
+.artist-review-stars {color:#be7e1c;letter-spacing:.07em;font-size:.82rem;line-height:1.2}
+.artist-review-score {font-size:.8rem;font-weight:700;color:#744708}
+.artist-review p {color:#685460;margin:11px 0 0;font-size:.87rem;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.artist-review-list:not(.is-expanded) .review-extra {display:none}
+.artist-empty {font-size:.87rem;color:var(--muted);padding:20px;margin:0}
+.portfolio-grid .artist-empty {grid-column:1/-1;padding:18px;background:#fff;border:1px dashed #e4c8d6;border-radius:15px}
 @media(max-width:920px) {
-  .g4 {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .artist-profile-card {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:12px 16px;padding:20px}
+ .artist-booking-bar {padding:16px}
+ .portfolio-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:650px) {
-  .g2 {grid-template-columns:1fr}
-  .card {padding:15px}
-  .profile-art {height:245px}
+ .g2 {grid-template-columns:1fr}
+ .card {padding:15px}
+ #main.pad {padding-top:17px}
+ .artist-back {margin-bottom:10px;font-size:.8rem}
+ .artist-profile-card {display:block;padding:14px;border-radius:20px}
+ .artist-profile-heading {gap:13px;align-items:flex-start}
+ .profile-portrait {width:clamp(83px,27vw,122px);aspect-ratio:1/1.24;border-radius:17px;border-width:2px}
+ .artist-kicker {font-size:.58rem;letter-spacing:.1em;margin-bottom:4px}
+ .artist-profile-heading h1 {font-size:clamp(1.45rem,6.1vw,1.95rem);margin-bottom:.45rem}
+ .artist-category-pill {font-size:.72rem;padding:3px 8px;margin-bottom:.38rem}
+ .artist-category-pill .ico {width:14px;height:14px}
+ .artist-metrics {display:block;margin:.12rem 0 .2rem}
+ .artist-metrics .rating {font-size:.78rem}
+ .artist-metrics .artist-experience {font-size:.75rem;margin-top:4px}
+ .artist-at-home {font-size:.73rem}
+ .artist-bio {font-size:.82rem;margin:12px 0 0;line-height:1.5}
+ .artist-booking-bar {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;border:0;border-radius:0;border-top:1px solid #e5c2d2;padding:13px 0 0;background:transparent}
+ .artist-price-block {flex:1;min-width:0}
+ .artist-price-caption {font-size:.68rem}
+ .artist-display-price {font-size:clamp(1rem,4.2vw,1.28rem)}
+ .artist-booking-action {flex:none;gap:5px;width:min(44%,160px)}
+ .artist-book-button {min-height:42px;font-size:.88rem;padding:8px 12px;gap:5px;white-space:nowrap}
+ .artist-time-hint {font-size:.66rem;gap:3px;white-space:normal}
+ .artist-time-hint .ico {width:12px;height:12px}
+ .artist-section-heading {margin-bottom:8px;gap:5px}
+ .artist-section-heading h2 {font-size:1.55rem}
+ .artist-section-link {font-size:.78rem}
+ .portfolio-grid {gap:7px}
+ .portfolio-grid .photo-trigger {aspect-ratio:1/1.12;border-radius:12px}
+ .portfolio-grid .photo-zoom {width:23px;height:23px}
+ .portfolio-grid .photo-zoom .ico {width:11px;height:11px}
+ .artist-profile-content {grid-template-columns:minmax(0,1fr);gap:18px;margin-top:18px}
+ .artist-service-row {min-height:59px;padding:10px 11px;gap:8px}
+ .artist-service-row strong {font-size:.88rem}
+ .artist-service-row .service-price {font-size:.91rem}
+ .artist-service-icon {width:32px;height:32px;border-radius:10px}
+ .artist-service-icon .ico {width:18px;height:18px}
+ .artist-service-list,.artist-review-list {border-radius:15px}
+ .artist-advance {font-size:.68rem;padding:3px 7px}
+ .artist-review {padding:12px}
+ .artist-review p {font-size:.82rem;margin-top:8px}
+}
+@media(max-width:340px) {
+ .portfolio-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .artist-profile-card {padding:12px}
+ .artist-book-button {padding:7px 8px}
+ .artist-book-button .ico {width:13px}
 }
 @media print {
-  .card {box-shadow:none}
-}
-.stack, .form {grid-template-columns:minmax(0,1fr)}
-.scroll, .stack>*, .form>* {min-width:0}
-.portfolio-more {display:none}
-@media(max-width:650px) {
-  .artist-portfolio .portfolio-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .artist-portfolio .portfolio-grid > p {grid-column:1/-1}
-  .artist-portfolio:not(.is-expanded) .portfolio-extra {display:none}
-  .portfolio-more {display:inline-flex;align-items:center;gap:.45rem;margin-top:.8rem}
-  .portfolio-more[aria-expanded=true] .ico {transform:rotate(180deg)}
-}
-.artist-profile-card {margin-bottom:18px}
-.artist-profile-heading {display:flex;align-items:center;gap:22px;margin-bottom:18px}
-.artist-profile-heading h1 {margin:0;min-width:0;overflow-wrap:anywhere;font-size:clamp(1.75rem,4vw,2.85rem)}
-.artist-profile-details {border-top:1px solid var(--line);padding-top:18px}
-.artist-profile-content {align-items:start}
-.artist-profile-content .artist-portfolio {margin-top:0}
-.profile-portrait {width:112px;height:112px;flex:0 0 112px;border-radius:50%;border:3px solid var(--blush);overflow:hidden}
-.profile-portrait img {object-fit:cover;object-position:center 32%}
-@media(max-width:650px) {
-  .artist-profile-heading {gap:14px;margin-bottom:14px}
-  .artist-profile-heading h1 {font-size:clamp(1.55rem,7vw,2rem)}
-  .artist-profile-details {padding-top:14px}
-  .profile-portrait {width:76px;height:76px;flex-basis:76px}
-}
-.portfolio-grid .photo-trigger {aspect-ratio:4 / 3}
-@media(max-width:650px) {
-  .portfolio-grid .photo-trigger {aspect-ratio:1}
+ .card,.artist-profile-card,.artist-service-list,.artist-review-list {box-shadow:none}
 }

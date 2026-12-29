@@ -34,9 +34,17 @@
   <h1>Create an <em>account</em></h1>
   <p class="muted">Register to book and manage your appointments.</p></div>
 <div class="card">
-  <form class="form" data-form="register" method="post"><label>Full name<input name="name" type="text" required autocomplete="name"></label><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Phone<input name="phone" type="tel" required autocomplete="tel"></label><label>Password<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
-  <p class="muted">Use at least 10 characters.</p><button disabled class="btn primary">Create account</button></form><hr class="divider">
-  <p class="auth-alt">Already registered? <a href="login.html">Sign in</a></p></div>
+  <form class="form" data-form="register" method="post"><label>Full name<input name="name" type="text" required autocomplete="name"></label><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Phone<input name="phone" type="tel" required autocomplete="tel"></label><div class="password-field">
+    <label for="register-password">Password</label>
+    <div class="password-input">
+      <input id="register-password" name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="register-password-hint" spellcheck="false" autocapitalize="none">
+      <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" aria-controls="register-password" title="Show password"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" data-eye-open><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" data-eye-closed hidden><path d="m3 3 18 18M10.1 10.1a2.7 2.7 0 0 0 3.8 3.8M6.5 6.5C3.5 8.5 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.1-1.4M10 5.2a10.8 10.8 0 0 1 2-.2c6.4 0 10 7 10 7a17.8 17.8 0 0 1-2.6 3.4"/></svg></button>
+    </div>
+    <small id="register-password-hint" class="password-hint">8–10 characters or longer (minimum 8).</small>
+  </div>
+  <button disabled class="btn primary">Create account</button></form><hr class="divider">
+  <p class="auth-alt">Already registered? <a href="login.html">Sign in</a></p>
+  <div class="partner-interest-callout"><p><strong>Interested in becoming a partner?</strong><br><small>Share your details with Find Your Artist. Our team will review them.</small></p><a class="btn full" href="become-partner.html">Interested partner</a></div></div>
 
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
 

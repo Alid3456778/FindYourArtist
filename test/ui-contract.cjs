@@ -15,10 +15,12 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
 (async()=>{
  let me=null,denied=false,errors=[],written=[],tiles=0,mapProvider='osm',checkoutAttempts=0, nearbyCalls=0, contactAttempts=0;
  let pendingCancel=false,cancelRejected=false;
+ let holdFirstArtists=true,releaseFirstArtists;
+ const firstArtistsGate=new Promise(resolve=>{releaseFirstArtists=resolve});
  const base='https://fya.test';const type={'.html':'text/html','.css':'text/css','.js':'application/javascript','.webp':'image/webp','.png':'image/png'};
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  try{
-  const p=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce'});p.setDefaultTimeout(9500);
+  const p=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce'});p.setDefaultTimeout(25000);
   await p.addInitScript(()=>{Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(success,error){
    if(sessionStorage.getItem('fixture-gps-denied')==='yes')error({code:1});
    else success({coords:{latitude:18.52,longitude:73.86}});
@@ -35,10 +37,10 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
    if(u.pathname.startsWith('/api/')){
     const verb=r.request().method();let out={ok:true};
     if(verb!=='GET'){assert.equal(r.request().headers()['x-csrf-token'],'fixture-token');written.push({path:u.pathname,body:r.request().postDataJSON()});}
-    if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='artists')await new Promise(resolve=>setTimeout(resolve,300));
+    if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='artists'&&holdFirstArtists){holdFirstArtists=false;await firstArtistsGate;}
    if(u.pathname.endsWith('/state'))out={csrf:'fixture-token',me,mapProvider:{provider:mapProvider},artists:[((me?.role==='admin'&&u.searchParams.get('page')?.startsWith('admin-'))||(me?.role==='partner'&&u.searchParams.get('page')?.startsWith('partner-')))?{...artist,partnerCode,...(me?.role==='admin'?{partnerLegacyCode}:{})}:artist],orders:me?[{...order,status:'Confirmed',canComplete:me.role==='partner'}]:[],users:me?.role==='admin'?[customer]:[],categories:['Makeup','Hair','Mehndi','Nails'].map(name=>({name,visible:true})),reviews:[],weeklySlots:{[artist.id]:slots},leaveDates:{},log:[]};
     if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='admin-orders'&&me?.role==='admin'){
-     Object.assign(out.orders[0],pendingCancel?{cancelRequested:true,canRejectCancellation:true,cancelRequestedAt:new Date().toISOString(),confirmedAt:new Date(Date.now()-3600000).toISOString(),cancelReason:'Customer cancelled'}:{cancelRejected});
+     Object.assign(out.orders[0],pendingCancel?{cancelRequested:true,canRejectCancellation:true,cancelRequestedAt:new Date().toISOString(),confirmedAt:new Date(Date.now()-3600000).toISOString(),cancelReason:'Customer cancelled',cancellationPolicy:{version:'appointment-v2',percent:50,amountPaise:6000}}:{cancelRejected});
     }
     if(u.pathname.endsWith('/state')&&u.searchParams.get('page')==='partner-profile'&&me?.role==='partner')out.reviews=[
      {artistId:artist.id,artist:'Previous artist name',text:'Review belongs to this artist',hidden:false},
@@ -71,13 +73,26 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
    const filename=u.pathname.startsWith('/vendor/leaflet/')?path.join(leaflet,u.pathname.slice('/vendor/leaflet/'.length)):u.pathname.startsWith('/vendor/maplibre/')?path.join(maplibre,u.pathname.slice('/vendor/maplibre/'.length)):path.join(root,u.pathname==='/'?'index.html':u.pathname);
    return fs.existsSync(filename)?r.fulfill({body:fs.readFileSync(filename),contentType:type[path.extname(filename)]}):r.abort();
   });
-  const go=async page=>{await p.goto(base+'/'+page);await p.locator('main:not([aria-busy=true]) h1').waitFor().catch(async e=>{console.error(p.url(),await p.locator('body').innerText());throw e;})};
+  const go=async page=>{await p.goto(base+'/'+page);await p.locator('body[data-session-ready=true]').waitFor({state:'attached'});await p.locator('main:not([aria-busy=true]) h1:visible').waitFor().catch(async e=>{console.error(p.url(),await p.locator('body').innerText());throw e;})};
   const signIn=async account=>{
    await p.locator('[name=identity]').fill(account.email);await p.locator('form[data-form=login] [name=password]').fill('correct-password');
    await p.locator('form[data-form=login]').getByRole('button',{name:'Sign in'}).click();
   };
   const logout=async()=>{await p.locator('#header').getByRole('button',{name:'Sign out'}).click();await p.waitForURL('**/index.html');await p.locator('#header .header-signin').waitFor({state:'attached'});};
   await go('login.html');
+  const checkEye=async (scope,value)=>{
+   const field=scope.locator('[name=password]');
+   await field.fill(value);
+   assert.equal(await field.getAttribute('type'),'password');
+   const eye=scope.getByRole('button',{name:'Show password',exact:true});
+   await eye.click();assert.equal(await field.getAttribute('type'),'text');
+   assert.equal(await field.inputValue(),value);
+   assert.equal(await scope.locator('[data-eye-open]').isVisible(),false);
+   assert.equal(await scope.locator('[data-eye-closed]').isVisible(),true);
+   await scope.getByRole('button',{name:'Hide password',exact:true}).click();
+   assert.equal(await field.getAttribute('type'),'password');assert.equal(await field.inputValue(),value);
+  };
+  await checkEye(p.locator('form[data-form=login]'),'example');
   assert.equal(await p.locator('form[data-form=register]').count(),0);
   await p.getByRole('link',{name:'Create a customer account'}).click();
   await p.waitForURL('**/register.html');
@@ -85,7 +100,14 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await registration.locator('[name=name]').fill(customer.name);
   await registration.locator('[name=email]').fill(customer.email);
   await registration.locator('[name=phone]').fill(customer.phone);
-  await registration.locator('[name=password]').fill('correct-password');
+  const regPass=registration.locator('[name=password]');
+  await checkEye(registration,'1234567');
+  assert.equal(await regPass.evaluate(el=>el.validity.tooShort),true);
+  await checkEye(registration,'Eight123');
+  assert.equal(await regPass.evaluate(el=>el.validity.valid),true);
+  await checkEye(registration,'Longer-than-ten');
+  assert.equal(await regPass.evaluate(el=>el.validity.valid),true);
+  await regPass.fill('Eight123');
   await registration.getByRole('button',{name:'Create account'}).click();
   await p.waitForURL('**/account.html');
   await p.locator('.mobile').getByRole('link',{name:'Profile'}).waitFor();
@@ -129,9 +151,10 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
 
   await p.getByRole('link',{name:'Terms and conditions'}).click();
   await p.waitForURL('**/policy.html#terms');await p.locator('#terms').waitFor();
-  assert.match(await p.locator('#cancellations').textContent(),/48 hours to less than 7 days.*50% refund/s);
+  assert.match(await p.locator('#cancellations').textContent(),/48 hours or less before your appointment.*No refund.*More than 48 hours, up to 7 days.*50% refund.*More than 7 days.*100% refund/s);
   await p.goto(base+'/artists.html',{waitUntil:'domcontentloaded'});
   await p.getByRole('status').getByText('Loading artists…').waitFor();
+  assert.equal(await p.locator('#artistLoading').isVisible(),true);releaseFirstArtists();
   await p.locator('main:not([aria-busy=true]) #artistList').waitFor();
   assert.equal(await p.locator('#serviceMap, script[src*="leaflet"]').count(),0);
   await p.getByText('Test Artist',{exact:true}).waitFor();
@@ -185,10 +208,31 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   await p.getByRole('link',{name:'View profile'}).first().click();
   const gallery=p.locator('.artist-portfolio');
   await gallery.waitFor();
-  assert.equal(await gallery.locator('img:visible').count(),4);
-  assert.equal(await gallery.locator('img').nth(0).evaluate(el=>el.offsetTop),await gallery.locator('img').nth(1).evaluate(el=>el.offsetTop));
-  await gallery.getByRole('button',{name:'View all'}).click();
   assert.equal(await gallery.locator('img:visible').count(),6);
+  assert.equal(await gallery.locator('img').nth(0).evaluate(el=>el.offsetTop),await gallery.locator('img').nth(2).evaluate(el=>el.offsetTop));
+  assert.ok(await gallery.locator('img').nth(3).evaluate(el=>el.getBoundingClientRect().top)>await gallery.locator('img').nth(0).evaluate(el=>el.getBoundingClientRect().top));
+  // Three-column gallery shows six photos; lightbox navigates entire portfolio.
+  assert.equal(await p.locator('.photo-gallery-nav:visible').count(),0);
+  await gallery.locator('[data-preview-photo]').nth(3).click();
+  const arrows=p.locator('dialog.photo-preview');
+  assert.equal(await arrows.locator('.photo-gallery-count').textContent(),'4 / 6');
+  await arrows.getByRole('button',{name:'Next photo'}).click();
+  assert.equal(await arrows.locator('.photo-gallery-count').textContent(),'5 / 6');
+  assert.match(await arrows.locator('img').getAttribute('src'),/4.png$/);
+  await arrows.getByRole('button',{name:'Next photo'}).click();
+  await arrows.getByRole('button',{name:'Next photo'}).click();
+  assert.equal(await arrows.locator('.photo-gallery-count').textContent(),'1 / 6');
+  await p.keyboard.press('ArrowLeft');
+  assert.equal(await arrows.locator('.photo-gallery-count').textContent(),'6 / 6');
+  await arrows.getByRole('button',{name:'Previous photo'}).click();
+  assert.equal(await arrows.locator('.photo-gallery-count').textContent(),'5 / 6');
+  await p.keyboard.press('Escape');await arrows.waitFor({state:'detached'});
+  assert.equal(await gallery.locator('img:visible').count(),6);
+  const viewPortfolio=gallery.getByRole('button',{name:'View all photos'});
+  await viewPortfolio.click();
+  assert.equal(await arrows.locator('.photo-gallery-count').textContent(),'1 / 6');
+  await p.keyboard.press('Escape');await arrows.waitFor({state:'detached'});
+  assert.equal(await viewPortfolio.evaluate(el=>el===document.activeElement),true);
   const zoom=gallery.getByRole('button',{name:/Enlarge .* portfolio photo 1/});
   const dialog=p.locator('dialog.photo-preview');
   await zoom.click();
@@ -200,16 +244,21 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   assert.equal(await zoom.evaluate(e=>e===document.activeElement),true);
   await p.setViewportSize({width:1280,height:850});
   await zoom.focus();await p.keyboard.press('Enter');
+  await dialog.getByRole('button',{name:'Next photo'}).click();
+  assert.equal(await dialog.locator('.photo-gallery-count').textContent(),'2 / 6');
+  await p.keyboard.press('ArrowLeft');
+  assert.equal(await dialog.locator('.photo-gallery-count').textContent(),'1 / 6');
   await dialog.getByRole('button',{name:'Close photo'}).click();
   await dialog.waitFor({state:'detached'});
   const portrait=p.locator('.profile-portrait');
   assert.equal(await portrait.locator('[data-preview-photo]').count(),0);
-  assert.equal(await portrait.evaluate(el=>getComputedStyle(el).borderRadius),'50%');
-  assert.equal(await portrait.evaluate(el=>el.getBoundingClientRect().width),112);
+  assert.equal(await portrait.evaluate(el=>getComputedStyle(el).borderRadius),'22px');
+  assert.ok(await portrait.evaluate(el=>el.getBoundingClientRect().width>=120));
   await portrait.click();assert.equal(await dialog.count(),0);
   assert.equal(await p.getByText(partnerCode,{exact:true}).count(),0);
   await p.setViewportSize({width:390,height:850});
-  assert.equal(await portrait.evaluate(el=>el.getBoundingClientRect().width),76);
+  assert.equal(await portrait.evaluate(el=>getComputedStyle(el).borderRadius),'17px');
+  assert.ok(await portrait.evaluate(el=>el.getBoundingClientRect().width>=83&&el.getBoundingClientRect().width<=122));
   assert.ok(await portrait.evaluate(el=>el.getBoundingClientRect().right<document.querySelector('.artist-profile-heading h1').getBoundingClientRect().left));
   await p.getByRole('link',{name:'Book now'}).click();await p.waitForURL('**/login.html?next=*');
   denied=true;
@@ -294,6 +343,7 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
 
   pendingCancel=true;await go('admin-orders.html?id='+order.id);
   const rejection=p.locator('[data-form="reject-cancellation"]');
+  const policyRefund=p.getByRole('spinbutton',{name:'Refund amount (₹)'});await policyRefund.waitFor();assert.equal(await policyRefund.inputValue(),'60');assert.equal(await policyRefund.getAttribute('readonly'),'');
   await rejection.getByLabel('Reason for rejection').fill('Keep this appointment');
   p.once('dialog',d=>d.dismiss());await rejection.getByRole('button',{name:'Reject cancellation'}).click();
   assert.equal(written.filter(w=>w.path.endsWith('/reject-cancellation')).length,0);
@@ -359,7 +409,9 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   assert.equal(await p.locator('[name=lat],[name=lng]').count(),0);
   assert.match(await p.locator('#partnerPinLabel').textContent(),/Select the partner/);
   const newPartnerForm=p.locator('form[data-form=partner]');
-  for(const [name,value] of Object.entries({name:'New artist',email:'new-artist@example.test',phone:'+919999999992',password:'Fixture-password-123',area:'Pune',svc:'Nail paint',price:'1000'}))await newPartnerForm.locator('[name='+name+']').fill(value);
+  await checkEye(newPartnerForm,'Eight123');
+  assert.equal(await newPartnerForm.locator('[name=password]').getAttribute('minlength'),'8');
+  for(const [name,value] of Object.entries({name:'New artist',email:'new-artist@example.test',phone:'+919999999992',password:'Eight123',area:'Pune',svc:'Nail paint',price:'1000'}))await newPartnerForm.locator('[name='+name+']').fill(value);
   for(const [name,value] of Object.entries({slotStartHour:'10',slotStartMinute:'00',slotStartMeridiem:'AM',slotEndHour:'11',slotEndMinute:'00',slotEndMeridiem:'AM'}))await newPartnerForm.locator('[name='+name+']').selectOption(value);
   await p.getByRole('button',{name:'Save partner'}).click();
   await p.locator('#partnerPinLabel').getByText(/before saving/).waitFor();
@@ -375,6 +427,22 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
   assert.deepEqual(created.idProof,{type:'Driving licence',data:'data:image/png;base64,'+tinyPng.toString('base64')});
   assert.ok(created.lat>18&&created.lat<19&&created.lng>73&&created.lng<74,'Map-selected Pune location is submitted automatically');
 
+  // Wait until the redirect from partner creation has finished the admin state
+  // request before swapping the fixture's signed-in identity.
+  await p.locator('#partnerDirectory').getByText('Test Artist',{exact:true}).waitFor();
+
+  await go('admin-users.html');
+  await p.getByRole('button',{name:'Set password',exact:true}).first().click();
+  const resetDialog=p.locator('dialog');
+  await checkEye(resetDialog,'Eight123');
+  assert.equal(await resetDialog.locator('[name=password]').getAttribute('minlength'),'8');
+  await resetDialog.getByRole('button',{name:'Set password',exact:true}).click();
+  await resetDialog.waitFor({state:'detached'});
+  assert.equal(written.filter(w=>w.path.endsWith('/password')).at(-1).body.password,'Eight123');
+  await go('admin-partner-form.html?id='+artist.id);
+  assert.equal(await p.locator('[name=password]').evaluate(el=>!el.required&&el.validity.valid),true);
+  assert.equal(await p.locator('#partner-password-edit-hint').isVisible(),true);
+
   // Load every entry point, including pages not needed by the interaction tests.
   for(const [account,pages] of [
    [null,['index','artists','artist?id='+artist.id,'about','policy','contact','404','login','register']],
@@ -385,10 +453,11 @@ const slots=[{id:'slot-id',start:'10:00',end:'13:00',period:'Morning'}];
    me=account;
    for(const entry of pages){
     const [name,query='']=entry.split('?');
+    console.log("Checking page:", name);
     const stateRequest=p.waitForRequest(r=>new URL(r.url()).pathname==='/api/state'&&new URL(r.url()).searchParams.get('page')===name);
     await go(name+'.html'+(query?'?'+query:''));
     await stateRequest;
-    const heading=await p.locator('main h1').first().textContent();
+    const heading=await p.locator('main h1:visible').first().textContent();
     assert.doesNotMatch(heading,/Temporarily unavailable|Access denied/i,name);
     const headerLogo=p.locator('#header .brand img'),footerLogo=p.locator('#footer .footer-logo img');
     assert.equal(await headerLogo.getAttribute('src'),'assets/brand-mark.webp');

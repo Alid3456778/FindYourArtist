@@ -7,17 +7,7 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const artistCard=(a)=>renderTemplate("index-artistcard", {
-  artistPortrait_a_listing_portrait_1: artistPortrait(a,'listing-portrait'),
-  a_name_2: esc(a.name),
-  a_rating_New_3: esc(a.rating??"New"),
-  a_reviews_4: esc(a.reviews||0),
-  a_category_5: esc(a.category),
-  a_area_6: esc(a.area),
-  canBook_a_status_Unavailable_7: canBook(a)?'':status('Unavailable'),
-  content_8: money((a.services.length?Math.min(...a.services.map(s=>s[1])):0)),
-  content_9: renderTemplate("index-link-view-profile",{url:esc(artistLink(a))})
- });
+const artistCard=(a)=>renderCatalogCard(a,"index-artistcard");
 const categoryTile=name=>{
  const key=categoryKey(name),url='artists.html?category='+encodeURIComponent(name);
  if(!Object.hasOwn(categoryArtwork,key))return renderTemplate("index-categorytile", {
@@ -50,8 +40,10 @@ function render(){
  const featured=featuredHomeArtists();
  $('#featured').hidden=!featured.length;
  $('#featured-list').innerHTML=featured.map(artistCard).join('');
+ hydrateCatalogCards($('#featured-list'),featured);
 }
 
+installCatalogCards($('#featured-list'));
 main.addEventListener('click',e=>{
  const preview=e.target.closest('[data-preview-photo]');
  if(preview){showPhoto(preview);return;}

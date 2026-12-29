@@ -64,7 +64,13 @@
 
 
 
-<template id="partner-order-pageview-item"><p>{{o_name_1}} · {{personFor_o_address_2}}</p></template>
+<template id="partner-order-pageview-item"><div class="partner-customer-address"><strong>{{o_name_1}}</strong>
+  <small class="muted partner-address-desktop">{{personFor_o_address_2}}</small>
+  <details class="partner-address-mobile">
+    <summary><span class="address-closed-label">Show address</span><span class="address-open-label">Hide address</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <p class="partner-address-full">{{personFor_o_address_2}}</p>
+  </details>
+</div></template>
 
 <template id="partner-order-pageview-item-2"><p class="notice">The customer has requested cancellation. An admin is reviewing the request.</p></template>
 

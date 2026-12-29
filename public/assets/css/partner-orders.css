@@ -33,3 +33,21 @@
 .order-confirm-dialog .completion-check input {width:auto;min-width:18px;height:18px;margin-top:3px}
 .order-confirm-dialog p {margin:0}
 @media(max-width:400px) {.order-confirm-dialog {padding:18px}.order-confirm-dialog .row {gap:8px}.order-confirm-dialog .btn {padding-inline:12px}}
+
+/* On phones, collapse the address without truncating the underlying information. */
+.partner-address-desktop {display:block;overflow-wrap:anywhere}
+.partner-address-mobile {display:none}
+@media(max-width:650px) {
+  .partner-address-desktop {display:none}
+  .partner-address-mobile {display:block;margin-top:4px;min-width:0;max-width:100%}
+  .partner-address-mobile summary {display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:44px;font-size:.82rem;font-weight:700;color:var(--wine);cursor:pointer;list-style:none}
+  .partner-address-mobile summary::-webkit-details-marker {display:none}
+  .partner-address-mobile summary .ico {width:18px;height:18px;transition:transform .15s}
+  .partner-address-mobile .address-open-label,.partner-address-mobile[open] .address-closed-label {display:none}
+  .partner-address-mobile[open] .address-open-label {display:inline}
+  .partner-address-mobile[open] summary .ico {transform:rotate(180deg)}
+  .partner-address-full {margin:0 0 6px;font-size:.83rem;line-height:1.45;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}
+}
+
+#partnerRows td:nth-child(2) {min-width:150px;max-width:240px;overflow-wrap:anywhere}
+@media(max-width:650px) {#partnerRows td:nth-child(2) {width:158px;max-width:158px}}

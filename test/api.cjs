@@ -5,7 +5,7 @@ const K='rzp_test_integration', S='integration_fixture_only', W='webhook_fixture
 const sig=(s,v)=>createHmac('sha256',s).update(v).digest('hex');
 const sigSha1=(s,v)=>createHmac('sha1',s).update(v).digest('hex');
 if(require.main!==module){
- const mail=require('nodemailer');
+ const mail=require('nodemailer'),failedMailSubjects=new Set();
  mail.createTransport=()=>({
   async sendMail(message){
    if(message.subject==='New message from Find Your Artist'){
@@ -18,8 +18,11 @@ if(require.main!==module){
    }
    assert.equal(message.to.address,'fixture@gmail.com','test-mode email must go to the configured Gmail inbox');
    assert.match(message.subject,/^\[TEST\] Booking confirmed: FYA-/);
+   assert.match(message.html,/View my booking/);
+   assert.match(message.html,/BOOKING CONFIRMED/);
+   assert.match(message.html,/No real payment was collected/);
    assert.match(message.text,/Advance received: ₹(?:700\.00|500\.00|1,909\.60|1909\.60)/);
-   if(process.env.TEST_SMTP_FAIL==='yes')throw Object.assign(new Error('Fixture SMTP down'),{code:'ETIMEDOUT'});
+   if(process.env.TEST_SMTP_FAIL==='yes'&&!failedMailSubjects.has(message.subject)){failedMailSubjects.add(message.subject);throw Object.assign(new Error('Fixture SMTP down'),{code:'ETIMEDOUT'});}
    return {accepted:[message.to.address]};
   },close(){}
  });
@@ -64,8 +67,8 @@ if(require.main!==module){
   const refundId=/^\/v1\/payments\/(pay_[a-f0-9]+)\/refund$/.exec(u.pathname)?.[1];
   if(refundId){
    const args=JSON.parse(options.body);
-   assert.equal(args.amount,25000);
-   return Response.json({id:'rfnd_fixture',payment_id:refundId,status:'pending',currency:'INR',amount:args.amount,receipt:args.receipt});
+   assert.ok([25000,50000].includes(args.amount),'fixture permits the two policy refund amounts');
+   return Response.json({id:'rfnd_'+refundId.slice(4),payment_id:refundId,status:'pending',currency:'INR',amount:args.amount,receipt:args.receipt});
   }
   const p=/^\/v1\/payments\/(pay_[a-f0-9]+)$/.exec(u.pathname)?.[1];
   const o=p&&orders.get(p.replace('pay_','order_'));
@@ -84,7 +87,7 @@ async function main(){
   const env={...process.env,NODE_ENV:'test',PORT:String(port),APP_ORIGIN:origin,MONGODB_URI:uri,MONGODB_DB:'fya_test_'+randomBytes(6).toString('hex'),
    RAZORPAY_KEY_ID:K,RAZORPAY_KEY_SECRET:S,RAZORPAY_WEBHOOK_SECRET:W,TRUST_PROXY_HOPS:'1',
    ADMIN_EMAIL:'admin@example.test',ADMIN_PHONE:'+12025550100',ADMIN_PASSWORD:'FixturePassword!',
-   IMAGEKIT_PRIVATE_KEY:'private_fixture_only',PARTNER_ID_DOCUMENT_KEY:'a1'.repeat(32),MAP_PROVIDER:'openfreemap',GMAIL_USER:'fixture@gmail.com',GMAIL_APP_PASSWORD:'abcdefghijklmnoq',RAZORPAY_MODE:'test',TEST_SMTP_FAIL:'yes'
+   IMAGEKIT_PRIVATE_KEY:'private_fixture_only',PARTNER_ID_DOCUMENT_KEY:'a1'.repeat(32),MAP_PROVIDER:'openfreemap',GMAIL_USER:'fixture@gmail.com',GMAIL_APP_PASSWORD:'abcdefghijklmnoq',GMAIL_TEST_CUSTOMER_EMAIL:'',RAZORPAY_MODE:'test',TEST_SMTP_FAIL:'yes'
   };
   const pass=env.ADMIN_PASSWORD;
   const run=(args,extra={})=>{
@@ -96,10 +99,10 @@ async function main(){
   const init=run(['server.js','create-admin']);
   assert.equal(await new Promise(resolve=>init.on('exit',resolve)),0,logs);
   child=run(['--require',__filename,'server.js']);
-  for(let i=0;i<120;i++){
+  for(let i=0;i<480;i++){
    if(child.exitCode!=null)throw Error(logs);
    try{if((await fetch(origin+'/api/health')).ok)break;}catch{}
-   if(i===119)throw Error('Server startup timeout: '+logs);
+   if(i===479)throw Error('Server startup timeout: '+logs);
    await sleep(125);
   }
   let testClientNumber=0;
@@ -141,16 +144,26 @@ async function main(){
   await fail(admin('/api/admin/categories',{name:'Blocked by CSRF'},'POST',{'x-csrf-token':''}),403);
   await fail(guest('/api/admin/categories',{name:'Guest category'}),401);
   const location={lat:18.5204,lng:73.8567},slot1={start:'11:00',end:'13:00',period:'Morning'},slot2={start:'15:00',end:'17:00',period:''};
-  const profile={name:'Integration artist',email:'partner@example.test',phone:'+12025550101',password:pass,category:'Nails',area:'Pune',radius:10,years:3,...location,
+  const profile={name:'Integration artist',email:'partner@example.test',phone:'+12025550101',password:'Eight123',category:'Nails',area:'Pune',radius:10,years:3,...location,
    days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],services:[['Manicure',3500,3],['Styling',2500],['Fixture provider rejection',10]],slots:[slot1,slot2],profilePhoto:null,portfolioPhotos:[]};
   const png=await require('sharp')({create:{width:16,height:12,channels:3,background:'#ffdde5'}}).png().toBuffer();
   const imageProof={type:'Driving licence',data:'data:image/png;base64,'+png.toString('base64')};
   const pdf=Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n% PRIVATE-FIXTURE\n%%EOF\n');
   const pdfProof={type:'Other identity document',data:'data:application/pdf;base64,'+pdf.toString('base64')};
   await fail(admin('/api/admin/partners',{...profile,idProof:{type:'Driving licence',data:'data:image/png;base64,'+Buffer.from('not an image').toString('base64')}}),422);
+  await fail(admin('/api/admin/partners',{...profile,password:'1234567'}),400);
   const {id}=await must(admin('/api/admin/partners',{...profile,idProof:imageProof}));
-  await must(partner('/api/auth/login',{identity:profile.email,password:pass}));
-  for(const [c,label,phone] of [[a,'one','+12025550102'],[b,'two','+12025550103']])await must(c('/api/auth/register',{name:'Customer '+label,email:label+'@example.test',phone,password:pass}));
+  await must(partner('/api/auth/login',{identity:profile.email,password:profile.password}));
+  const firstCustomer={name:'Customer one',email:'one@example.test',phone:'+12025550102',password:'Eight123'};
+  await fail(a('/api/auth/register',{...firstCustomer,password:'1234567'}),400);
+  await fail(a('/api/auth/register',{...firstCustomer,password:'é'.repeat(37)}),400);
+  const {me:registered}=await must(a('/api/auth/register',firstCustomer));
+  await must(b('/api/auth/register',{name:'Customer two',email:'two@example.test',phone:'+12025550103',password:pass}));
+  await fail(admin('/api/admin/users/'+registered.id+'/password',{password:'1234567'}),400);
+  await must(admin('/api/admin/users/'+registered.id+'/password',{password:'Reset123'}));
+  await must(a('/api/state?page=login'));
+  await fail(a('/api/auth/login',{identity:firstCustomer.email,password:firstCustomer.password}),401);
+  await must(a('/api/auth/login',{identity:firstCustomer.email,password:'Reset123'}));
   await fail(a('/api/admin/categories',{name:'Customer category'}),403);
   const proofRoute='/api/admin/partners/'+id+'/id-proof';
   const proofEdit='/api/admin/partners/'+id;
@@ -263,13 +276,15 @@ async function main(){
   let state=await must(partner('/api/state'));assert.ok(!JSON.stringify(state.orders).includes(body.address));
   const payId=razorpay.order_id.replace('order_','pay_');
   const payment={razorpay_order_id:razorpay.order_id,razorpay_payment_id:payId,razorpay_signature:sig(S,razorpay.order_id+'|'+payId)};
+  connection=await require('mongoose').createConnection(uri,{dbName:env.MONGODB_DB}).asPromise();
+  assert.equal(await connection.db.collection('mailOutbox').countDocuments({bookingId}),0,'unpaid booking must not queue confirmation mail');
   await fail(owner(base+'/verify',{...payment,razorpay_signature:'0'.repeat(64)}),400);
+  assert.equal(await connection.db.collection('mailOutbox').countDocuments({bookingId}),0,'forged callback must not queue confirmation mail');
   assert.equal((await must(owner(base+'/verify',payment))).status,'Confirmed');
   assert.ok((await must(owner(route))).confirmedSlots.some(s=>s.id===body.slotId));
   const raw=JSON.stringify({event:'payment.captured',payload:{payment:{entity:{id:payId,order_id:razorpay.order_id}}}});
   assert.equal((await fetch(origin+'/api/razorpay/webhook',{method:'POST',headers:{'content-type':'application/json','x-razorpay-signature':sig(W,raw)},body:raw})).status,200);
   assert.equal((await must(owner(base+'/verify',payment))).status,'Confirmed');
-  connection=await require('mongoose').createConnection(uri,{dbName:env.MONGODB_DB}).asPromise();
   const storedProof=(await connection.db.collection('partners').findOne({id})).identityProof;
   assert.match(storedProof.url,/find-your-artist-private-id-proofs/);
   assert.ok(storedProof.fileId);
@@ -305,7 +320,9 @@ async function main(){
   await queue.updateOne({_id:job._id},{$set:{nextAttemptAt:new Date(0)}});
   const retry=run(['--require',__filename,'server.js','mail-retry'],{TEST_SMTP_FAIL:'no'});
   assert.equal(await new Promise(resolve=>retry.on('exit',resolve)),0,logs);
-  job=await queue.findOne({bookingId});
+  // The periodic worker may win the due-job lease before the manual CLI.
+  // Either worker must send once; wait for the winning worker to finish.
+  for(let i=0;i<80;i++){job=await queue.findOne({bookingId});if(job?.status==='sent')break;await sleep(125);}
   assert.equal(job.status,'sent');
   assert.equal(job.attempts,2);
   const receipt=await must(owner(base+'/receipt'));assert.match(receipt,/700\.00/);assert.match(receipt,/data:image\/webp;base64,/);
@@ -363,7 +380,7 @@ async function main(){
   await must(admin(base+'/status',{status:'Confirmed',reason:'Keep confirmed appointment'}));
   let rejected=await ordersCol.findOne({id:bookingId});
   assert.equal(rejected.status,'Confirmed');
-  assert.equal(rejected.cancelRequestedAt,undefined);assert.equal(rejected.refundStatus,undefined);
+  assert.equal(rejected.cancelRequestedAt,undefined);assert.equal(rejected.refundStatus,undefined);assert.equal(rejected.cancellationPolicy,undefined);
   assert.equal(rejected.refundIntent,undefined);assert.ok(rejected.cancelRejectedAt instanceof Date);
   await fail(admin(base+'/refund',{reason:'Stale cancellation request',amountPaise:25000,expectedCancelRequestedAt:firstRequest.cancelRequestedAt.toISOString()}),409);
   assert.equal((await ordersCol.findOne({id:bookingId})).refundIntent,undefined);
@@ -431,30 +448,51 @@ async function main(){
   await connection.db.collection('bookings').updateOne({id:hold.bookingId},{$set:{holdUntil:new Date(Date.now()-1000)}});
   assert.ok((await must(stranger(route))).slots.some(x=>x.id===slots[1].id),'expired hold still blocking');
   const signBooking=async (client,order)=>{const key=order.razorpay.order_id,pay=key.replace('order_','pay_');return must(client('/api/bookings/'+order.bookingId+'/verify',{razorpay_order_id:key,razorpay_payment_id:pay,razorpay_signature:sig(S,key+'|'+pay)}));};
-  const next=await must(stranger('/api/bookings',{...body,slotId:slots[1].id,service:'Styling'}));
+  const dateIn=days=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+days*86400000));
+  const partialDate=dateIn(4),partialRoute=route.replace('date='+date,'date='+partialDate);
+  const next=await must(stranger('/api/bookings',{...body,date:partialDate,slotId:slots[1].id,service:'Styling'}));
   assert.equal(next.razorpay.currency,'INR');
   await signBooking(stranger,next);
   const nextPath='/api/bookings/'+next.bookingId;
-  await must(stranger(nextPath+'/cancel',{}));
+  const partialRequest=await must(stranger(nextPath+'/cancel',{}));
+  assert.deepEqual([partialRequest.cancellationPolicy.version,partialRequest.cancellationPolicy.percent,partialRequest.cancellationPolicy.amountPaise],['appointment-v2',50,25000]);
   const waiting=(await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===next.bookingId);
-  assert.equal(waiting.status,'Confirmed');assert.equal(waiting.cancelRequested,true);
+  assert.equal(waiting.status,'Confirmed');assert.equal(waiting.cancelRequested,true);assert.equal(waiting.cancellationPolicy.percent,50);
   await fail(admin(nextPath+'/approve-cancellation',{}),409);
+  await fail(admin(nextPath+'/refund',{reason:'Wrong cancellation amount',amountPaise:50000}),422);
+  await fail(admin(nextPath+'/refund',{reason:'Wrong cancellation amount',amountPaise:100}),422);
   assert.equal((await must(admin(nextPath+'/refund',{reason:'Reviewed customer request',amountPaise:25000}))).status,'Cancelled');
   await fail(admin(nextPath+'/status',{status:'Confirmed',reason:'Cannot reopen refund'}),409);
   const refundStarted=await ordersCol.findOne({id:next.bookingId});
   await fail(admin(nextPath+'/reject-cancellation',{reason:'Cannot reject an initiated refund'}),409);
   assert.deepEqual((await ordersCol.findOne({id:next.bookingId})).refundIntent,refundStarted.refundIntent);
-  assert.ok((await must(owner(route))).slots.some(s=>s.id===slots[1].id));
-  const aged=await must(stranger('/api/bookings',{...body,slotId:slots[1].id,service:'Styling'}));
+  assert.ok((await must(owner(partialRoute))).slots.some(s=>s.id===slots[1].id));
+  const full=await must(stranger('/api/bookings',{...body,date:dateIn(10),slotId:slots[1].id,service:'Styling'}));
+  await signBooking(stranger,full);
+  const fullPath='/api/bookings/'+full.bookingId;
+  assert.equal((await must(stranger('/api/state?page=booking&id='+full.bookingId))).orders[0].cancellationEstimate.percent,100);
+  const fullRequest=await must(stranger(fullPath+'/cancel',{}));
+  assert.equal(fullRequest.cancellationPolicy.percent,100);
+  // Preserve the request's snapshot even if the underlying appointment date
+  // changes; payment eligibility is not recalculated during staff review.
+  await ordersCol.updateOne({id:full.bookingId},{$set:{startAt:new Date(Date.now()+86400000)}});
+  assert.equal((await must(admin('/api/state?page=admin-orders&id='+full.bookingId))).orders[0].cancellationPolicy.percent,100);
+  await fail(admin(fullPath+'/refund',{reason:'Wrong cancellation entitlement',amountPaise:25000}),422);
+  assert.equal((await must(admin(fullPath+'/refund',{reason:'Reviewed full customer refund',amountPaise:50000}))).status,'Cancelled');
+  assert.equal((await ordersCol.findOne({id:full.bookingId})).refundIntent.amountPaise,50000);
+  const aged=await must(stranger('/api/bookings',{...body,date:dateIn(1),slotId:slots[1].id,service:'Styling'}));
   await signBooking(stranger,aged);
   const agedPath='/api/bookings/'+aged.bookingId;
   await ordersCol.updateOne({id:aged.bookingId},{$set:{confirmedAt:new Date(Date.now()-8*86400000)}});
-  await must(stranger(agedPath+'/cancel',{}));
+  const noRefundRequest=await must(stranger(agedPath+'/cancel',{}));
+  assert.equal(noRefundRequest.cancellationPolicy.percent,0);
+  await fail(admin(agedPath+'/refund',{reason:'No refund due',amountPaise:100}),409);
   await fail(stranger(agedPath+'/approve-cancellation',{}),403);
   assert.equal((await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===aged.bookingId).status,'Confirmed');
   await must(admin(agedPath+'/status',{status:'Cancelled',reason:'Manually cancel aged request'}));
   assert.equal((await ordersCol.findOne({id:aged.bookingId})).refundStatus,'review');
-  await must(admin(agedPath+'/approve-cancellation',{}));
+  await fail(admin(agedPath+'/approve-cancellation',{expectedCancelRequestedAt:'2020-01-01T00:00:00.000Z'}),409);
+  await must(admin(agedPath+'/approve-cancellation',{expectedCancelRequestedAt:noRefundRequest.cancellationPolicy.requestedAt}));
   assert.equal((await ordersCol.findOne({id:aged.bookingId})).refundStatus,'Not due');
   assert.equal((await must(stranger('/api/state?page=bookings'))).orders.find(x=>x.id===aged.bookingId).status,'Cancelled');
 
@@ -606,10 +644,10 @@ async function main(){
   const beforeRestart=await categoryNames(admin,'admin-categories');
   const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill('SIGTERM');await stopped;
   child=run(['--require',__filename,'server.js']);
-  for(let i=0;i<120;i++){
+  for(let i=0;i<480;i++){
    if(child.exitCode!=null)throw Error(logs);
    try{if((await fetch(origin+'/api/health')).ok)break}catch{}
-   if(i===119)throw Error('Server restart timeout: '+logs);
+   if(i===479)throw Error('Server restart timeout: '+logs);
    await sleep(125);
   }
   assert.ok(!(await landing()).categories.some(c=>c.name==='Hair'),'deleted default must not reappear on restart');

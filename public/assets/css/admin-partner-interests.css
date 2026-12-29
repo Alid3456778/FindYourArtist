@@ -1,0 +1,30 @@
+/* Private partner-interest directory; stacked mobile and two-column desktop. */
+.card {padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);box-shadow:var(--shadow);min-width:0}
+.intro {margin-bottom:25px}
+.intro p {max-width:68ch}
+.interest-toolbar {display:flex;gap:16px;align-items:end;margin-bottom:20px;flex-wrap:wrap}
+.interest-toolbar label,.lead-actions label {display:grid;gap:6px;font-weight:650}
+.interest-toolbar label {flex:1;max-width:300px}
+.lead-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.lead-list>div {grid-column:1 / -1}
+.interest-lead {display:grid;gap:16px;align-content:start;min-width:0}
+.lead-heading {display:flex;justify-content:space-between;gap:10px;align-items:start}
+.lead-heading h2 {font-family:inherit;font-size:1.25rem;margin:0;overflow-wrap:anywhere}
+.lead-heading .eyebrow {margin-bottom:4px}
+.lead-badge {flex:none;border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:750;background:#fae5ee;color:var(--wine)}
+.lead-badge[data-status=contacted] {background:#e6f3eb;color:#215d40}
+.lead-badge[data-status=closed] {background:#f2eef0;color:#685460}
+.lead-details {margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#fff8fb;border:1px solid var(--line);border-radius:12px;padding:13px}
+.lead-details dt {color:var(--muted);font-size:.8rem}
+.lead-details dd {margin:4px 0 0;overflow-wrap:anywhere;font-weight:600;white-space:pre-wrap}
+.lead-address {grid-column:1 / -1}
+.lead-actions {display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.lead-actions label {flex:1;min-width:0}
+.lead-pagination {display:flex;gap:12px;align-items:center;justify-content:center;margin:20px 0;flex-wrap:wrap}
+#page-content>p:last-child a {text-decoration:underline}
+@media (max-width:1000px){.lead-list{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:650px){
+ .card {padding:15px}
+ .lead-details {grid-template-columns:minmax(0,1fr)}
+ .interest-toolbar label {max-width:none}
+}

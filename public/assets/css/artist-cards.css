@@ -1,0 +1,38 @@
+/* Portfolio-first cards for the directory and featured artists. */
+#artistList,#featured-list {grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
+.catalog-card.card {position:relative;display:flex;flex-direction:column;gap:0;padding:10px 10px 14px;border:1px solid var(--line);border-radius:22px;background:#fff;overflow:hidden;cursor:pointer;transition:box-shadow .2s,border-color .2s}
+.catalog-card:hover {border-color:#e6adc5;box-shadow:0 12px 35px #65033512}
+.catalog-card:focus-within {border-color:#a70d48}
+.catalog-gallery {position:relative;isolation:isolate;overflow:hidden;aspect-ratio:4/3;border-radius:14px;background:#f8e6ee;touch-action:pan-y pinch-zoom;user-select:none}
+.catalog-photo-frame {position:absolute;inset:0;overflow:hidden}
+.catalog-photo-frame .catalog-photo {width:100%;height:100%;display:block;object-fit:cover;object-position:center 38%;pointer-events:none}
+.catalog-photo-frame.portfolio-watermarked .catalog-photo {object-fit:contain}
+.catalog-photo-empty {height:100%;display:grid;place-content:center;text-align:center;padding:10px;color:var(--muted);background:radial-gradient(ellipse at 50% 30%,#fff7fb,#f5d6e6)}
+.catalog-photo-empty span {font:2.5rem Georgia,serif;color:var(--wine)}
+.catalog-photo-empty p {margin:.35rem 0;font-size:.85rem}
+.catalog-photo-count {position:absolute;right:10px;top:10px;z-index:2;background:#271b22b8;color:#fff;padding:5px 9px;border-radius:100px;font-size:.78rem;font-weight:650}
+.catalog-photo-arrow {position:absolute;top:50%;transform:translateY(-50%);z-index:3}
+.catalog-photo-arrow.prev {left:8px}
+.catalog-photo-arrow.next {right:8px}
+.catalog-photo-dots {position:absolute;z-index:3;bottom:9px;left:50%;transform:translateX(-50%);display:flex;gap:0;border-radius:24px;padding:0 4px;background:#271b2260}
+.catalog-photo-dots button {background:transparent;border:none;padding:0;display:grid;place-items:center;width:26px;height:28px}
+.catalog-photo-dots button::before {content:"";display:block;background:#fffd;border:1px solid #fff;width:7px;height:7px;border-radius:50%}
+.catalog-photo-dots button[aria-current="true"]::before {width:10px;height:10px;background:var(--wine);box-shadow:0 0 0 1px #fff}
+.catalog-card-info {padding:13px 6px 0;display:flex;flex-direction:column;flex:1;gap:5px}
+.catalog-card-name {font:700 clamp(1.1rem,2vw,1.35rem)/1.2 Georgia,serif;min-width:0;color:var(--ink);overflow-wrap:anywhere}
+.catalog-card-category {font-size:.91rem;color:var(--wine);font-weight:650}
+.catalog-card .rating {display:flex;gap:5px;align-items:baseline;flex-wrap:wrap}
+.catalog-card-experience {font-size:.88rem;color:var(--muted)}
+.catalog-price {font-size:1.08rem;font-weight:800;margin:4px 0 8px;color:var(--ink);overflow-wrap:anywhere}
+.catalog-card-actions {margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.catalog-card-actions .btn {min-height:44px;flex:1;background:var(--wine);color:#fff;border-color:var(--wine);font-size:.9rem}
+.catalog-card-actions .btn:hover {background:#860838}
+@media(max-width:1020px){#artistList,#featured-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}}
+@media(max-width:650px){
+ #artistList,#featured-list{grid-template-columns:minmax(0,1fr);gap:18px}
+ .catalog-card.card{padding:10px 10px 14px}
+ .catalog-gallery{aspect-ratio:16/11}
+ .catalog-card-info{padding:13px 5px 0}
+ .catalog-card-name{font-size:1.3rem}
+}
+@media(prefers-reduced-motion:reduce){.catalog-card.card{transition:none}}

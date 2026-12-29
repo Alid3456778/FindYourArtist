@@ -64,6 +64,25 @@ const portfolioImages=a=>{
 const table=(heads,rows)=>`<div class="scroll"><table><thead><tr>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}">No records to show.</td></tr>`}</tbody></table></div>`;
 const field=(label,name,type='text',v='',attrs='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(v)}" ${attrs}></label>`;
 const select=(label,name,options,v)=>`<label>${label}<select name="${name}">${options.map(o=>Array.isArray(o)?`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`:`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+// Catalog price is a label, never used to calculate a quote or booking.
+const artistPriceRange=a=>{
+ const p=a.displayPrice;
+ if(p?.mode==='starting'&&Number.isFinite(p.min)&&p.min>0)return p;
+ if(p?.mode==='range'&&Number.isFinite(p.min)&&p.min>0&&Number.isFinite(p.max)&&p.max>=p.min)return p;
+ const prices=(a.services||[]).map(s=>Number(s[1])).filter(v=>Number.isFinite(v)&&v>0);
+ if(!prices.length)return null;
+ const min=Math.min(...prices),max=Math.max(...prices);
+ return min===max?{mode:'starting',min}:{mode:'range',min,max};
+};
+const artistPriceLabel=a=>{
+ const p=artistPriceRange(a);
+ return !p?'Price on request':p.mode==='range'?money(p.min)+' – '+money(p.max):'From '+money(p.min);
+};
+const artistCategoryLabel=category=>{
+ const name=String(category||'Artist').trim();
+ return /^(makeup|make up)$/i.test(name)?'Makeup Artist':/^(mehndi|mehendi|mehandi|henna)$/i.test(name)?'Mehndi Artist':/^(nail|nails)$/i.test(name)?'Nail Artist':/^hair$/i.test(name)?'Hair Designer':/(artist|designer)$/i.test(name)?name:name+' Artist';
+};
+const artistExperience=a=>Number.isFinite(Number(a.years))?Number(a.years)+' '+(Number(a.years)===1?'year':'years')+' of experience':'Experience not specified';
 const artistLink=(a,p='artist')=>p+'.html?id='+encodeURIComponent(a.id);
 const role=page.startsWith('admin-')?'admin':page.startsWith('partner-')?'partner':'public';
 const active={'admin-partner-form':'admin-partners','admin-slots':'admin-partners','partner-order':'partner-orders',artist:'artists',book:'artists',booking:'bookings'}[page]||page;
@@ -134,34 +153,82 @@ function toast(msg,options={}){
  root.append(card);root.hidden=false;startTimer();
 }
 
-function showPhoto(trigger){
- const source=trigger.querySelector('img');
- if(!source||document.querySelector('.photo-preview[open]'))return;
+// All password fields use explicit HTML controls, including dynamically opened forms.
+function setPasswordVisibility(button, visible){
+ const input=document.getElementById(button.getAttribute('aria-controls'));
+ if(!input||input.name!=='password'||!button.closest('.password-input')?.contains(input))return;
+ input.type=visible?'text':'password';
+ const label=visible?'Hide password':'Show password';
+ button.setAttribute('aria-label',label);button.title=label;
+ button.querySelector('[data-eye-open]').toggleAttribute('hidden',visible);
+ button.querySelector('[data-eye-closed]').toggleAttribute('hidden',!visible);
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-password-toggle]');
+ if(button){
+  const input=document.getElementById(button.getAttribute('aria-controls'));
+  if(input)setPasswordVisibility(button,input.type==='password');
+ }
+});
+// Mask before form submission (including when the form stays open after an error).
+document.addEventListener('submit',e=>{
+ for(const button of $$('[data-password-toggle]',e.target))setPasswordVisibility(button,false);
+},true);
+window.addEventListener('pagehide',()=>{
+ for(const button of $$('[data-password-toggle]'))setPasswordVisibility(button,false);
+});
+
+function showPhoto(trigger, gallery=[trigger], returnFocus=trigger){
+ const photos=gallery.filter(button=>button.querySelector('img'));
+ let index=photos.indexOf(trigger);
+ if(index<0||document.querySelector('.photo-preview[open]'))return;
+ const controlsTemplate=$('#artist-photo-controls');
+ const navigation=photos.length>1&&controlsTemplate;
  const dialog=document.createElement('dialog');
- dialog.className='photo-preview';
- dialog.setAttribute('aria-label',source.alt);
+ dialog.className='photo-preview'+(navigation?' photo-gallery':'');
  const close=document.createElement('button');
  close.type='button';close.className='photo-close';close.setAttribute('aria-label','Close photo');close.autofocus=true;
  close.innerHTML=icon('close');
- const picture=new Image();
- picture.alt=source.alt;
+ const stage=document.createElement('div');stage.className='photo-gallery-stage';
+ const frame=document.createElement('div');frame.className='portfolio-modal-frame';
  const fallback=document.createElement('p');
  fallback.className='photo-unavailable';fallback.hidden=true;fallback.textContent='This photo couldn’t load.';
- picture.addEventListener('error',()=>{picture.hidden=true;fallback.hidden=false;},{once:true});
- if(trigger.classList.contains('portfolio-watermark-fallback')){
-  const frame=document.createElement('div');frame.className='portfolio-modal-frame portfolio-watermark-fallback';
-  frame.append(picture);dialog.append(close,frame,fallback);
-  picture.addEventListener('error',()=>{frame.hidden=true;},{once:true});
- }else dialog.append(close,picture,fallback);
+ dialog.append(close);
+ if(navigation){stage.append(frame,fallback);dialog.append(stage,controlsTemplate.content.cloneNode(true));}
+ else dialog.append(frame,fallback);
+ const count=dialog.querySelector('.photo-gallery-count');
+ function display(){
+  const button=photos[index],source=button.querySelector('img'),picture=new Image();
+  picture.alt=source.alt;
+  dialog.setAttribute('aria-label',navigation?'Portfolio photo viewer':source.alt);
+  frame.classList.toggle('portfolio-watermark-fallback',button.classList.contains('portfolio-watermark-fallback'));
+  frame.hidden=false;fallback.hidden=true;
+  frame.replaceChildren(picture);
+  picture.addEventListener('error',()=>{
+   if(!frame.contains(picture))return;
+   frame.hidden=true;fallback.hidden=false;
+  },{once:true});
+  if(count)count.textContent=(index+1)+' / '+photos.length;
+  picture.src=source.currentSrc||source.src;
+ }
+ function move(step){
+  index=(index+step+photos.length)%photos.length;display();
+ }
+ if(navigation){
+  dialog.querySelector('.photo-gallery-prev').addEventListener('click',()=>move(-1));
+  dialog.querySelector('.photo-gallery-next').addEventListener('click',()=>move(1));
+  dialog.addEventListener('keydown',e=>{
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}
+  });
+ }
  close.addEventListener('click',()=>dialog.close());
- // Clicking the backdrop or the surrounding empty space closes, not clicking the photo.
+ // Backdrop or empty viewing space closes, not photos or the navigation buttons.
  let outside=false;
- dialog.addEventListener('pointerdown',e=>{outside=e.target===dialog;});
- dialog.addEventListener('click',e=>{if(outside&&e.target===dialog)dialog.close();outside=false;});
- dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
- document.body.append(dialog);
- dialog.showModal();
- picture.src=source.currentSrc||source.src;
+ const empty=target=>target===dialog||target===stage;
+ dialog.addEventListener('pointerdown',e=>{outside=empty(e.target);});
+ dialog.addEventListener('click',e=>{if(outside&&empty(e.target))dialog.close();outside=false;});
+ dialog.addEventListener('close',()=>{dialog.remove();if(returnFocus.isConnected)returnFocus.focus({preventScroll:true});},{once:true});
+ document.body.append(dialog);dialog.showModal();display();
 }
 main.addEventListener('error',e=>{
  const frame=e.target.closest?.('[data-portrait-initials]');

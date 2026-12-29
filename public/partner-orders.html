@@ -56,7 +56,13 @@
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
 <template id="partner-orders-bookingrows"><a href="partner-order.html?id={{encodeURIComponent_o_id_1}}">{{o_id_2}}</a></template>
 
-<template id="partner-orders-bookingrows-item"><br><small class="muted">{{o_customer_address_1}}</small></template>
+<template id="partner-orders-bookingrows-item">
+  <small class="muted partner-address-desktop">{{o_customer_address_1}}</small>
+  <details class="partner-address-mobile">
+    <summary><span class="address-closed-label">Show address</span><span class="address-open-label">Hide address</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <p class="partner-address-full">{{o_customer_address_1}}</p>
+  </details>
+</template>
 
 <template id="partner-orders-bookingrows-2"><strong>{{o_customer_name_1}}</strong>{{content_2}}</template>
 

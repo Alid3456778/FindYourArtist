@@ -28,3 +28,7 @@
 .auth-alt {margin:0}
 .auth-alt a {text-underline-offset:.2em}
 .auth-alt a {text-decoration:underline}
+
+.partner-interest-callout {margin-top:20px;padding:16px;border-radius:14px;background:var(--blush);border:1px solid var(--line)}
+.partner-interest-callout p {margin-bottom:12px}
+.partner-interest-callout .btn {border-color:var(--wine)}

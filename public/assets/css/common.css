@@ -251,3 +251,37 @@ body:has(.photo-preview[open]) {overflow:hidden}
 
 /* Live HTML page layouts: preserve existing grid/flex children; only data slots update. */
 .page-content {display:contents}
+
+/* Password fields: shared visual control; labels and guidance live in each page. */
+.password-field {display:grid;gap:5px;min-width:0;align-content:start}
+.password-input {position:relative;min-width:0}
+.password-input input:not([type=checkbox]):not([type=radio]) {padding-inline-end:52px;min-height:44px}
+.password-input input::-ms-reveal,.password-input input::-ms-clear {display:none}
+.password-toggle {position:absolute;inset:0 1px 0 auto;width:44px;min-height:44px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--wine);padding:0}
+.password-toggle .ico {width:22px;height:22px}
+.password-toggle:hover {background:#f9e6ef}
+.password-toggle:focus-visible {outline-offset:-4px}
+.password-hint {font-weight:400;font-size:.82rem;color:var(--muted);line-height:1.4}
+
+/* Consistent image navigation: centered vector chevrons, not font glyphs.
+   The circular 44px target stays large enough for touch on compact galleries. */
+.gallery-arrow {display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid #e5b9cb;border-radius:50%;background:#fff9fc;color:var(--wine);box-shadow:0 3px 10px #4f153026;line-height:1;transition:background-color .15s,color .15s,border-color .15s}
+.gallery-arrow .ico {display:block;width:22px;height:22px;stroke-width:2.25;pointer-events:none}
+.gallery-arrow:hover,.gallery-arrow:focus-visible {background:var(--wine);color:white;border-color:var(--wine)}
+@media(prefers-reduced-motion:reduce){.gallery-arrow{transition:none}}
+
+/* Navigation is confined to the expanded public artist portfolio. */
+.photo-preview.photo-gallery {width:min(1120px,calc(100vw - 24px));height:min(840px,calc(100dvh - 24px));padding:52px 0 44px;overflow:hidden}
+.photo-gallery .photo-gallery-stage {display:grid;place-items:center;width:100%;height:100%;padding-inline:52px;min-height:0}
+.photo-gallery .portfolio-modal-frame {max-width:100%;width:max-content}
+.photo-gallery img {min-width:0;min-height:0;max-width:min(100%,calc(100vw - 128px),1016px);max-height:min(744px,calc(100dvh - 120px));border-radius:12px}
+.photo-gallery-nav {position:absolute;top:calc(50% + 4px);transform:translateY(-50%);z-index:2}
+.photo-gallery-nav:focus-visible {outline-color:white;outline-offset:2px}
+.photo-gallery-prev {left:2px}
+.photo-gallery-next {right:2px}
+.photo-gallery-count {position:absolute;bottom:0;left:50%;transform:translateX(-50%);margin:0;padding:5px 14px;border-radius:100px;background:#37232f;color:#fff;font-weight:700;font-size:.9rem;white-space:nowrap}
+@media(max-width:650px) {
+ .photo-gallery .photo-gallery-stage {padding-inline:0}
+ .photo-gallery img {max-width:calc(100vw - 24px)}
+ .photo-gallery-count {bottom:5px}
+}

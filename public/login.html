@@ -34,8 +34,15 @@
   <h1>Welcome <em>back</em></h1>
   <p class="muted">Sign in to your account.</p></div>
 <div class="card">
-  <form class="form" data-form="login" method="post"><label>Email or phone<input name="identity" type="text" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button disabled class="btn primary">Sign in</button></form><hr class="divider">
-  <p class="auth-alt">New to Find Your Artist? <a href="register.html">Create a customer account</a></p></div>
+  <form class="form" data-form="login" method="post"><label>Email or phone<input name="identity" type="text" required autocomplete="username"></label><div class="password-field">
+    <label for="login-password">Password</label>
+    <div class="password-input">
+      <input id="login-password" name="password" type="password" required autocomplete="current-password" spellcheck="false" autocapitalize="none">
+      <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" aria-controls="login-password" title="Show password"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" data-eye-open><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" data-eye-closed hidden><path d="m3 3 18 18M10.1 10.1a2.7 2.7 0 0 0 3.8 3.8M6.5 6.5C3.5 8.5 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.1-1.4M10 5.2a10.8 10.8 0 0 1 2-.2c6.4 0 10 7 10 7a17.8 17.8 0 0 1-2.6 3.4"/></svg></button>
+    </div>
+  </div><button disabled class="btn primary">Sign in</button></form><hr class="divider">
+  <p class="auth-alt">New to Find Your Artist? <a href="register.html">Create a customer account</a></p>
+  <div class="partner-interest-callout"><p><strong>Interested in becoming a partner?</strong><br><small>Share your details with Find Your Artist. Our team will review them.</small></p><a class="btn full" href="become-partner.html">Interested partner</a></div></div>
 
 <!-- Editable page markup. {{name}} values are supplied by this page’s JavaScript. -->
 

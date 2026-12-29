@@ -1,6 +1,6 @@
 # Edit Find Your Artist without changing JavaScript
 
-All 26 pages are normal, editable HTML files. Each uses its own stylesheet in
+All 28 pages are normal, editable HTML files. Each uses its own stylesheet in
 `public/assets/css/` and JavaScript file in `public/assets/js/`.
 The server and its payment, database, booking and authentication code are unchanged.
 
@@ -59,7 +59,7 @@ Edit `public/assets/shared/shell.html` once and run this from the project root:
 npm run sync:html
 ```
 
-This copies common static HTML to the 26 pages at build time. There is no extra
+This copies common static HTML to the 28 pages at build time. There is no extra
 runtime request for the shared layout. Account-specific visibility, profile routes,
 unread counts and the copyright year remain dynamic. The footer contact details
 are also copied to Contact. Don't separately edit the generated shared-shell

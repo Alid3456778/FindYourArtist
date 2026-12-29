@@ -29,12 +29,27 @@ const artist={id:'artist-1',name:'Test Artist',category:'Makeup',area:'Pune',ser
    const dialog=p.locator('dialog.photo-preview');
    await dialog.locator('.portfolio-watermark-fallback img').waitFor();
    assert.match(await dialog.locator('.portfolio-watermark-fallback').evaluate(el=>getComputedStyle(el,'::after').backgroundImage),/portfolio-watermark.webp/);
+   await dialog.getByRole('button',{name:'Next photo'}).click();
+   assert.equal(await dialog.locator('.portfolio-watermark-fallback').count(),0);
+   assert.equal(await dialog.locator('.photo-gallery-count').textContent(),'2 / 2');
+   await dialog.getByRole('button',{name:'Previous photo'}).click();
+   assert.match(await dialog.locator('.portfolio-watermark-fallback').evaluate(el=>getComputedStyle(el,'::after').backgroundImage),/portfolio-watermark.webp/);
+   assert.equal(await dialog.locator('.photo-gallery-count').textContent(),'1 / 2');
+   assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1),'modal has no internal overflow');
+   if(process.env.GALLERY_SCREENSHOTS)await p.screenshot({path:path.resolve(process.env.GALLERY_SCREENSHOTS,'gallery-'+viewport.width+'.png')});
    await p.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
    await baked.click();await dialog.locator('img').waitFor();
    assert.equal(await dialog.locator('.portfolio-watermark-fallback').count(),0,'no second watermark on embedded photo');
    await dialog.getByRole('button',{name:'Close photo'}).click();
    await dialog.waitFor({state:'detached'});
   }
+  artist.portfolioPhotos=[base+'/gallery/baked.webp'];
+  await p.reload();
+  await p.locator('.artist-portfolio [data-preview-photo]').click();
+  const single=p.locator('dialog.photo-preview');
+  assert.equal(await single.locator('.photo-gallery-nav').count(),0);
+  await single.getByRole('button',{name:'Close photo'}).click();
+  await single.waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
   console.log('PASS: mobile and desktop legacy overlay, embedded watermark thumbnail and dialog, portrait unaffected.');
  }finally{await browser.close();}
