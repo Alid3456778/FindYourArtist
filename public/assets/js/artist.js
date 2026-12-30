@@ -1,16 +1,5 @@
 'use strict';
 /* artist.html: page-specific rendering, actions and state. */
-// Rearrange real HTML sections rather than CSS visual order so keyboard and
-// screen-reader reading order also match on narrow screens.
-const mobileProfileLayout=window.matchMedia('(max-width:650px)');
-function arrangeProfileSections(){
- const sections=$('.artist-profile-content'),services=$('.artist-services'),portfolio=$('.artist-portfolio');
- if(!sections||!services||!portfolio)return;
- const first=mobileProfileLayout.matches?services:portfolio;
- if(sections.firstElementChild!==first)sections.prepend(first);
-}
-arrangeProfileSections();
-mobileProfileLayout.addEventListener('change',arrangeProfileSections);
 // Load only this page's data; the shared api() helper handles HTTP and CSRF.
 async function refresh(){
  const params=new URLSearchParams({page:'artist',...(q.has('id')?{id:q.get('id')}:{})});
@@ -18,18 +7,13 @@ async function refresh(){
  stageNotificationRead();
 }
 
-const categoryGlyphs={
- makeup:'<path d="m14 3 7 7-8 8-7-7zM9 14l-6 6m11-17-3 3 7 7 3-3"/><path d="M2 7v4m-2-2h4"/>',
- mehndi:'<path d="M12 3c-4 0-6 3-5 5 1 2 4 2 5 0-1 2-1 5 0 7 1-2 1-5 0-7 1 2 4 2 5 0 1-2-1-5-5-5Z"/><path d="M12 15v6m0-3c-4-1-6-3-7-6m7 6c4-1 6-3 7-6"/>',
- nails:'<path d="M9 4h6v6H9zm-3 6h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2Z"/><path d="M8 14v3"/>',
- hair:'<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 16 20 3M16 16 4 3M12 11l3 3"/>'
-};
+// Reuse the exact same cropped reference artwork as the directory filter.
 function serviceGlyph(category,name=''){
  const key=String(category||'').toLowerCase();
  const label=String(name||'').toLowerCase();
  const type=/hair|braid|updo/.test(label)?'hair':/mehndi|mehendi|henna|mehandi/.test(label)?'mehndi':/nail|manicure|pedicure/.test(label)?'nails':/makeup|make up/.test(label)?'makeup':
   /hair/.test(key)?'hair':/mehndi|mehendi|henna|mehandi/.test(key)?'mehndi':/nail/.test(key)?'nails':/makeup|make up/.test(key)?'makeup':'';
- return type?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+categoryGlyphs[type]+'</svg>':icon('sparkle');
+ return type?renderTemplate('artist-service-category-icon',{key:type}):icon('sparkle');
 }
 function artistPortfolio(a){
  const photos=(a.portfolioPhotos||[]).filter(safeURL);
@@ -47,7 +31,7 @@ function renderReviews(a){
   });
  }).join('')||renderTemplate('artist-pageview-item-3');
 }
-const pageView=()=>{const a=currentArtist();if(!artists.some(x=>x.id===a.id))return showPageMessage(missingPageView());return bindPage({
+const pageView=()=>{const a=currentArtist();if(!artists.some(x=>x.id===a.id))return showPageMessage(missingPageView());const displayPrice=artistPriceDisplay(a);return bindPage({
   "profile-portrait": artistPortrait(a,'profile-portrait',true,false),
   "portfolio-photos": artistPortfolio(a),
   "category-icon":serviceGlyph(a.category),
@@ -57,11 +41,15 @@ const pageView=()=>{const a=currentArtist();if(!artists.some(x=>x.id===a.id))ret
   "review-count": reviewCount(a)===1?'1 review':reviewCount(a)+' reviews',
   "experience": esc(artistExperience(a)),
   "bio":esc(String(a.bio||'').trim()),
-  "display-price": esc(artistPriceLabel(a)),
+  "price-caption": esc(displayPrice.caption),
+  "display-price": esc(displayPrice.amount),
   "booking-url": artistLink(a,'book'),
-  "services": (a.services||[]).map((s,i)=>renderTemplate(canBook(a)?'artist-pageview-item':'artist-pageview-item-item',{
-   s_1:esc(s[0]),service_icon:serviceGlyph(a.category,s[0]),price:esc(money(s[1])),url:esc(artistLink(a,'book')+'&service='+i)
-  })).join('')||renderTemplate('artist-no-services'),
+  "services": (a.services||[]).map((s,i)=>{
+   const description=typeof s[3]==='string'?s[3].trim():'';
+   return renderTemplate(canBook(a)?'artist-pageview-item':'artist-pageview-item-item',{
+    s_1:esc(s[0]),service_icon:serviceGlyph(a.category,s[0]),description:esc(description),description_hidden:description?'':'hidden',price:esc(money(s[1])),url:esc(artistLink(a,'book')+'&service='+i)
+   });
+  }).join('')||renderTemplate('artist-no-services'),
   "reviews":renderReviews(a)
  })};
 async function perform(e){

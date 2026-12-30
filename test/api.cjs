@@ -144,8 +144,9 @@ async function main(){
   await fail(admin('/api/admin/categories',{name:'Blocked by CSRF'},'POST',{'x-csrf-token':''}),403);
   await fail(guest('/api/admin/categories',{name:'Guest category'}),401);
   const location={lat:18.5204,lng:73.8567},slot1={start:'11:00',end:'13:00',period:'Morning'},slot2={start:'15:00',end:'17:00',period:''};
+  const manicureDescription='Hand care and a <b>polish</b> finish.';
   const profile={name:'Integration artist',email:'partner@example.test',phone:'+12025550101',password:'Eight123',category:'Nails',area:'Pune',radius:10,years:3,...location,
-   days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],services:[['Manicure',3500,3],['Styling',2500],['Fixture provider rejection',10]],slots:[slot1,slot2],profilePhoto:null,portfolioPhotos:[]};
+   days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],services:[['Manicure',3500,3,'  '+manicureDescription+'  '],['Styling',2500],['Fixture provider rejection',10]],slots:[slot1,slot2],profilePhoto:null,portfolioPhotos:[]};
   const png=await require('sharp')({create:{width:16,height:12,channels:3,background:'#ffdde5'}}).png().toBuffer();
   const imageProof={type:'Driving licence',data:'data:image/png;base64,'+png.toString('base64')};
   const pdf=Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n% PRIVATE-FIXTURE\n%%EOF\n');
@@ -153,6 +154,21 @@ async function main(){
   await fail(admin('/api/admin/partners',{...profile,idProof:{type:'Driving licence',data:'data:image/png;base64,'+Buffer.from('not an image').toString('base64')}}),422);
   await fail(admin('/api/admin/partners',{...profile,password:'1234567'}),400);
   const {id}=await must(admin('/api/admin/partners',{...profile,idProof:imageProof}));
+  const serviceAdmin=()=>must(admin('/api/state?page=admin-partner-form&id='+id));
+  const servicePublic=()=>must(guest('/api/state?page=artist&id='+id));
+  const exposedServices=async read=>(await read()).artists.find(a=>a.id===id).services;
+  const storedManicure=['Manicure',3500,3,manicureDescription];
+  assert.deepEqual(await exposedServices(serviceAdmin),[storedManicure,['Styling',2500,1],['Fixture provider rejection',10,1]]);
+  assert.deepEqual(await exposedServices(servicePublic),await exposedServices(serviceAdmin));
+  const saveServices=(services)=>admin('/api/admin/partners/'+id,{...profile,password:'',services},'PUT');
+  await fail(saveServices([['Manicure',3500,3,'x'.repeat(241)]]),400);
+  await fail(saveServices([['Manicure',3500,3,'not\0text']]),400);
+  await fail(saveServices([['Manicure',3500,3,7]]),400);
+  assert.deepEqual((await exposedServices(serviceAdmin))[0],storedManicure);
+  await must(saveServices([['Manicure',3500,3],['Styling',2500,1,'x'.repeat(240)],['Fixture provider rejection',10]]));
+  assert.deepEqual((await exposedServices(servicePublic)).slice(0,2),[storedManicure,['Styling',2500,1,'x'.repeat(240)]]);
+  await must(saveServices([['Manicure',3500,3],['Styling',2500,1,'   '],['Fixture provider rejection',10]]));
+  assert.deepEqual((await exposedServices(serviceAdmin)).slice(0,2),[storedManicure,['Styling',2500,1]]);
   await must(partner('/api/auth/login',{identity:profile.email,password:profile.password}));
   const firstCustomer={name:'Customer one',email:'one@example.test',phone:'+12025550102',password:'Eight123'};
   await fail(a('/api/auth/register',{...firstCustomer,password:'1234567'}),400);
@@ -252,7 +268,7 @@ async function main(){
   await fail(a('/api/bookings',{...multiBody,services:[{name:'Manicure',quantity:4}]}),422);
   await fail(a('/api/bookings',{...multiBody,services:[{name:'Styling',quantity:2}]}),422);
   await fail(a('/api/bookings',{...multiBody,services:[{name:'Unknown service',quantity:1}]}),422);
-  assert.deepEqual((await must(admin('/api/state?page=admin-partner-form&id='+id))).artists[0].services[0],['Manicure',3500,3]);
+  assert.deepEqual((await must(admin('/api/state?page=admin-partner-form&id='+id))).artists[0].services[0],storedManicure);
   const upcoming='/api/artists/'+id+'/availability?lat='+location.lat+'&lng='+location.lng;
   let open=await must(a(upcoming));
   assert.ok(open.dates.some(d=>d.date===date&&d.slots.length===2),'saved slots must appear in the availability calendar');

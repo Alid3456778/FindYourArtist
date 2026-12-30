@@ -200,8 +200,8 @@ th {background:#f9ebf1;font-size:.82rem;color:#513e48}
 .photo-preview {width:max-content;max-width:calc(100% - 24px);max-height:calc(100% - 24px);max-height:calc(100dvh - 24px);margin:auto;padding:3.1rem 0 0;border:0;background:transparent;overflow:auto;color:white}
 .photo-preview::backdrop {background:#180b13e8}
 .photo-preview img {width:auto;height:auto;max-width:min(1050px,calc(100vw - 24px));max-height:calc(100vh - 78px);max-height:calc(100dvh - 78px);min-width:min(40vw,320px);min-height:min(28vh,180px);object-fit:contain;border-radius:12px}
-.photo-close {position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff6b;border-radius:50%;background:#37232f;color:white}
-.photo-close:hover {background:#641f3e}
+.photo-close {position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff6b;border-radius:50%;background:rgba(55,35,47,.82);color:white}
+.photo-close:hover {background:rgba(100,31,62,.9)}
 .photo-close:focus-visible {outline-color:white;outline-offset:-4px}
 .photo-unavailable {padding:1rem 2.4rem;border-radius:12px;background:#37232f}
 body:has(.photo-preview[open]) {overflow:hidden}
@@ -263,11 +263,12 @@ body:has(.photo-preview[open]) {overflow:hidden}
 .password-toggle:focus-visible {outline-offset:-4px}
 .password-hint {font-weight:400;font-size:.82rem;color:var(--muted);line-height:1.4}
 
-/* Consistent image navigation: centered vector chevrons, not font glyphs.
-   The circular 44px target stays large enough for touch on compact galleries. */
-.gallery-arrow {display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid #e5b9cb;border-radius:50%;background:#fff9fc;color:var(--wine);box-shadow:0 3px 10px #4f153026;line-height:1;transition:background-color .15s,color .15s,border-color .15s}
+/* Consistent semi-transparent image navigation. Only the surface is
+   translucent; the centered vector chevrons remain high-contrast.
+   The 44px circular target stays large enough for touch. */
+.gallery-arrow {display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid rgba(255,249,252,.83);border-radius:50%;background:rgba(255,249,252,.76);color:var(--wine);box-shadow:0 3px 10px #4f153026;line-height:1;transition:background-color .15s,color .15s,border-color .15s}
 .gallery-arrow .ico {display:block;width:22px;height:22px;stroke-width:2.25;pointer-events:none}
-.gallery-arrow:hover,.gallery-arrow:focus-visible {background:var(--wine);color:white;border-color:var(--wine)}
+.gallery-arrow:hover,.gallery-arrow:focus-visible {background:rgba(167,13,72,.9);color:white;border-color:rgba(167,13,72,.9)}
 @media(prefers-reduced-motion:reduce){.gallery-arrow{transition:none}}
 
 /* Navigation is confined to the expanded public artist portfolio. */

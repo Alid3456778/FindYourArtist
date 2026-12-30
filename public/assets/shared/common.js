@@ -78,6 +78,10 @@ const artistPriceLabel=a=>{
  const p=artistPriceRange(a);
  return !p?'Price on request':p.mode==='range'?money(p.min)+' – '+money(p.max):'From '+money(p.min);
 };
+const artistPriceDisplay=a=>{
+ const p=artistPriceRange(a);
+ return !p?{caption:'Price',amount:'Price on request'}:p.mode==='range'?{caption:'Price Range',amount:money(p.min)+' – '+money(p.max)}:{caption:'Starting',amount:money(p.min)};
+};
 const artistCategoryLabel=category=>{
  const name=String(category||'Artist').trim();
  return /^(makeup|make up)$/i.test(name)?'Makeup Artist':/^(mehndi|mehendi|mehandi|henna)$/i.test(name)?'Mehndi Artist':/^(nail|nails)$/i.test(name)?'Nail Artist':/^hair$/i.test(name)?'Hair Designer':/(artist|designer)$/i.test(name)?name:name+' Artist';

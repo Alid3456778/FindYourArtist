@@ -25,7 +25,8 @@ function bindMap(){
 const serviceFields=(s=['',''])=>renderTemplate("admin-partner-form-servicefields", {
   s_1: esc(s[0]),
   s_2: esc(s[1]),
-  s_3: esc(s[2]??1)
+  s_3: esc(s[2]??1),
+  s_4: esc(s[3]??'')
  });
 const twoDigits=n=>String(n).padStart(2,'0');
 function slotClockFields(label,name,value){
@@ -164,7 +165,7 @@ async function submit(f){
  const d=new FormData(f),v=n=>String(d.get(n)||'').trim(),password=String(d.get('password')||'');
  if(f.dataset.form==='partner'){
   if(!v('category'))throw Error('Add a category in Admin → Categories first.');
-  const services=d.getAll('svc').map((name,i)=>[name.trim(),Number(d.getAll('price')[i]),Number(d.getAll('maxQuantity')[i])]);
+  const services=d.getAll('svc').map((name,i)=>[name.trim(),Number(d.getAll('price')[i]),Number(d.getAll('maxQuantity')[i]),String(d.getAll('serviceDescription')[i]??'').trim()]);
   const priceMode=v('displayPriceMode'),min=Number(v('displayPriceMin')),max=Number(v('displayPriceMax'));
   if(priceMode==='range'&&max<min)throw Error('Ending price must be greater than or equal to starting price.');
   const displayPrice=priceMode==='starting'?{mode:'starting',min}:priceMode==='range'?{mode:'range',min,max}:null;

@@ -48,7 +48,7 @@
   <p class="artist-bio" id="artistBio"><!-- bind:bio --></p>
   <div class="artist-booking-bar">
     <div class="artist-price-block">
-      <span class="artist-price-caption">Estimated price</span>
+      <span class="artist-price-caption"><!-- bind:price-caption --></span>
       <p class="artist-display-price"><!-- bind:display-price --></p>
     </div>
     <div class="artist-booking-action">
@@ -86,12 +86,13 @@
   <p class="photo-gallery-count" role="status" aria-live="polite" aria-atomic="true"></p>
 </template>
 <template id="artist-artistportfolio-item"><p class="artist-empty">No portfolio photos yet.</p></template>
+<template id="artist-service-category-icon"><img class="artist-category-icon" src="assets/images/category-icon-{{key}}.webp" width="36" height="36" alt="" loading="lazy" decoding="async"></template>
 <template id="artist-no-services"><p class="artist-empty">No services listed yet.</p></template>
 <template id="artist-pageview-item-item">
-  <div class="artist-service-row"><span class="artist-service-icon" aria-hidden="true">{{service_icon}}</span><strong>{{s_1}}</strong><span class="service-price">{{price}}</span></div>
+  <div class="artist-service-row"><span class="artist-service-icon" aria-hidden="true">{{service_icon}}</span><span class="artist-service-copy"><strong>{{s_1}}</strong><span class="artist-service-description" {{description_hidden}}>{{description}}</span></span><span class="service-price">{{price}}</span></div>
 </template>
 <template id="artist-pageview-item">
-  <a class="artist-service-row" href="{{url}}"><span class="artist-service-icon" aria-hidden="true">{{service_icon}}</span><strong>{{s_1}}</strong><span class="service-price">{{price}}</span><svg class="ico service-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  <a class="artist-service-row" href="{{url}}"><span class="artist-service-icon" aria-hidden="true">{{service_icon}}</span><span class="artist-service-copy"><strong>{{s_1}}</strong><span class="artist-service-description" {{description_hidden}}>{{description}}</span></span><span class="service-price">{{price}}</span><svg class="ico service-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
 </template>
 <template id="artist-pageview-item-2">
   <article class="artist-review {{extra}}">

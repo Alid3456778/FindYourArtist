@@ -5,11 +5,11 @@
 const cardGalleryState=new WeakMap();
 const galleryPhotos=a=>(a.portfolioPhotos||[]).filter(safeURL).slice(0,6);
 const renderCatalogCard=(a,template)=>{
- const photos=galleryPhotos(a);
+ const photos=galleryPhotos(a),displayPrice=artistPriceDisplay(a);
  return renderTemplate(template,{
   artist_id:esc(a.id),url:esc(artistLink(a)),name:esc(a.name),category:esc(artistCategoryLabel(a.category)),
   rating:esc(a.rating??'New'),reviews:esc(a.reviews||0),experience:esc(artistExperience(a)),
-  price:esc(artistPriceLabel(a)),featured_badge:a.featured===true?'Featured':'',availability:canBook(a)?'':status('Unavailable'),
+  price:esc(artistPriceLabel(a)),price_caption:esc(displayPrice.caption),price_amount:esc(displayPrice.amount),featured_badge:a.featured===true?'Featured':'',availability:canBook(a)?'':status('Unavailable'),
   portfolio:photos.length?localPhoto(photos[0],a.name+' portfolio photo 1','catalog-photo'):'<div class="catalog-photo-empty"><span aria-hidden="true">✧</span><p>Portfolio coming soon</p></div>',
   gallery_count:photos.length?'<span class="catalog-photo-count" data-gallery-count aria-live="polite">1 / '+photos.length+'</span>':'',
   controls:photos.length>1?'<button class="gallery-arrow catalog-photo-arrow prev" type="button" data-gallery-step="-1" aria-label="Previous portfolio photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6 9 12l6 6"/></svg></button><button class="gallery-arrow catalog-photo-arrow next" type="button" data-gallery-step="1" aria-label="Next portfolio photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></button><div class="catalog-photo-dots" role="group" aria-label="Select portfolio photo">'+photos.map((_,i)=>'<button type="button" data-gallery-index="'+i+'" aria-label="Portfolio photo '+(i+1)+'" aria-current="'+(i===0?'true':'false')+'"></button>').join('')+'</div>':''

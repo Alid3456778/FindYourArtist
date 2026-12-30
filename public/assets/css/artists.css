@@ -45,7 +45,7 @@ body[data-page=artists] #main{padding-top:26px}
 #filters{display:flex;gap:9px;flex-wrap:wrap;align-items:stretch}
 #filters .chip{min-height:46px;padding:8px 15px;background:#fff;box-shadow:0 3px 10px #65033508;color:#634050;white-space:nowrap;flex:none;border-color:#ebd2dd}
 #filters .chip[aria-pressed=true]{border-color:#b95b80;background:#f8e3ec;color:#911842;box-shadow:0 0 0 1px #b95b8033}
-#filters .category-filter-icon{width:27px;height:27px;flex:none;object-fit:contain;border-radius:6px}
+#filters .category-filter-icon{width:27px;height:27px;flex:none;object-fit:contain;border-radius:50%}
 .discovery-results{min-width:0}
 .discovery-results-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:22px 0 15px}
 .discovery-results-heading h2{font:700 clamp(1.55rem,3.2vw,2rem)/1.15 Georgia,serif;margin:0;color:#392633}
@@ -62,11 +62,13 @@ body[data-page=artists] #main{padding-top:26px}
 #artistList .catalog-featured:empty{display:none}
 #artistList .catalog-name-row{display:flex;gap:4px 6px;align-items:baseline;flex-wrap:wrap;min-width:0}
 #artistList .catalog-photo-count{top:7px;right:7px;bottom:auto;transform:none;padding:3px 7px;font-size:.69rem;white-space:nowrap}
-/* Keep the original watermarked image unobscured by the full-size controls. */
-#artistList .catalog-gallery:has(.catalog-photo-arrow) .catalog-photo-frame{bottom:50px}
-#artistList .catalog-photo-arrow{top:auto;bottom:3px;transform:none;box-shadow:none}
-#artistList .catalog-photo-arrow.prev{left:3px}
-#artistList .catalog-photo-arrow.next{right:3px}
+/* Full-height image, with the original portfolio proportions and watermark intact.
+   Controls float halfway up each side instead of consuming a separate rail. */
+#artistList .catalog-photo-frame{inset:0}
+#artistList .catalog-photo-frame .catalog-photo{object-fit:contain;object-position:center}
+#artistList .catalog-photo-arrow{top:50%;bottom:auto;transform:translateY(-50%)}
+#artistList .catalog-photo-arrow.prev{left:8px}
+#artistList .catalog-photo-arrow.next{right:8px}
 #artistList .catalog-photo-dots{display:none} /* Compact thumbnail: 44px arrows, count and swipe fit without shrinking touch targets. */
 #artistList .catalog-card-info{padding:4px 0;gap:4px;min-width:0}
 #artistList .catalog-card-name{font-size:clamp(1.2rem,2.5vw,1.42rem);line-height:1.2}
@@ -74,7 +76,9 @@ body[data-page=artists] #main{padding-top:26px}
 #artistList .rating{font-size:.88rem;line-height:1.3;gap:4px}
 #artistList .rating small{font-weight:500;font-size:.78rem}
 #artistList .catalog-card-experience{font-size:.83rem;color:#79616e;line-height:1.35}
-#artistList .catalog-price{margin:4px 0 5px;color:#981846;font-size:1.05rem;font-weight:800;line-height:1.2}
+#artistList .catalog-price-block{display:grid;gap:2px;margin:4px 0 5px;min-width:0}
+#artistList .catalog-price-caption{font-size:.75rem;font-weight:650;line-height:1.2;color:#745364}
+#artistList .catalog-price{margin:0;color:#981846;font-size:1.05rem;font-weight:800;line-height:1.2}
 #artistList .catalog-card-actions{gap:6px;flex-wrap:wrap;align-items:stretch}
 #artistList .catalog-card-actions .btn{font-size:.9rem;padding:7px 12px;min-height:44px;white-space:nowrap;border-radius:100px}
 #artistList .catalog-card-actions .tag{align-self:center;text-align:center}
@@ -102,7 +106,7 @@ body[data-page=artists] #main{padding-top:26px}
  .discovery-filters{padding-top:8px;margin:0}
  #filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:2px 3px 5px;gap:7px;overscroll-behavior-x:contain}
  #filters .chip{font-size:.81rem;min-height:42px;padding:6px 9px;gap:4px}
- #filters .category-filter-icon{width:23px;height:23px}
+ #filters .category-filter-icon{width:26px;height:26px}
  .discovery-results-heading{margin:15px 0 10px;gap:4px 8px}
  .discovery-results-heading h2{font-size:1.5rem}
  .discovery-results-heading p{font-size:.78rem;text-align:left}
@@ -115,7 +119,15 @@ body[data-page=artists] #main{padding-top:26px}
  #artistList .rating{font-size:.79rem}
  #artistList .rating small{font-size:.71rem}
  #artistList .catalog-card-experience{font-size:.75rem}
- #artistList .catalog-price{font-size:.98rem;margin:4px 0}
+ #artistList .catalog-price{font-size:.98rem}
+ #artistList .catalog-price-block{margin:3px 0}
+ #artistList .catalog-price-caption{font-size:.7rem}
+ /* Smaller visible circles keep more of the narrow photo visible, but the
+    actual tap target is still 44px. The border is transparent. */
+ #artistList .catalog-photo-arrow{border:5px solid transparent;background-clip:padding-box;box-shadow:none}
+ #artistList .catalog-photo-arrow .ico{width:20px;height:20px}
+ #artistList .catalog-photo-arrow.prev{left:4px}
+ #artistList .catalog-photo-arrow.next{right:4px}
  #artistList .catalog-card-actions .btn{font-size:.79rem;padding:6px 9px}
  #artistList .catalog-photo-count{top:5px;right:5px;font-size:.65rem}
  #artistList .catalog-featured{font-size:.62rem;padding:2px 6px}

@@ -37,14 +37,22 @@ const slotDef=z.object({id:z.string().max(100).optional(),start:timeStr,end:time
 const maxServiceQuantity=100;
 const quantity=z.number().int().min(1).max(maxServiceQuantity);
 const servicePrice=z.coerce.number().min(0.01).max(1000000);
-// Accept legacy two-field service tuples and the new [name, unit price, maximum quantity] form.
+// Two- and three-field service tuples remain valid for earlier admin clients.
 // Advertised price ranges are separate from actual bookable service prices.
 const displayPriceAmount=z.number().min(0.01).max(1000000).refine(v=>Math.abs(v*100-Math.round(v*100))<0.000001,'Use at most two decimal places');
 const displayPriceDef=z.discriminatedUnion('mode',[
  z.object({mode:z.literal('starting'),min:displayPriceAmount}).strict(),
  z.object({mode:z.literal('range'),min:displayPriceAmount,max:displayPriceAmount}).strict()
 ]).refine(v=>v.mode!=='range'||v.max>=v.min,'Ending price must be greater than or equal to starting price').nullable().optional();
-const serviceDef=z.union([z.tuple([text(100),servicePrice,quantity]),z.tuple([text(100),servicePrice])]);
+const serviceDescription=z.string().trim().max(240).regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$/,'Use plain text for the service description');
+const serviceDef=z.union([z.tuple([text(100),servicePrice,quantity,serviceDescription]),z.tuple([text(100),servicePrice,quantity]),z.tuple([text(100),servicePrice])]);
+const withServices=(tuples,previous=[])=>{
+ const lastByName=new Map(previous.map(s=>[s.name.toLowerCase(),s.description]));
+ return {services:tuples.map(([name,p,maxQuantity=1,enteredDescription])=>{
+  const description=enteredDescription??lastByName.get(name.toLowerCase());
+  return {name,pricePaise:paise(p),maxQuantity,active:true,...(description?{description}:{})};
+ })};
+};
 const serviceLimit=s=>s.maxQuantity??1;
 const itemQuantity=i=>i.quantity??1;
 const CONTACT_INBOX='findyourartist.in@gmail.com';
@@ -184,7 +192,7 @@ const releaseHold=async()=>{};
 const asArtist=(a,privateView=false,ownPartner=false,proofView=false)=>{
  const services=(a.services||[]).filter(s=>s.active!==false);
  const portfolio=(a.portfolioPhotos||[]).filter(i=>i?.url&&(privateView||ownPartner||i.watermarked===true));
- const out={id:a.id,name:a.name,category:a.category,area:a.area,services:services.map(s=>[s.name,rupee(s.pricePaise),serviceLimit(s)]),
+ const out={id:a.id,name:a.name,category:a.category,area:a.area,services:services.map(s=>[s.name,rupee(s.pricePaise),serviceLimit(s),...(s.description?[s.description]:[])]),
   displayPrice:a.displayPrice?.mode==='starting'?{mode:'starting',min:rupee(a.displayPrice.minPaise)}:a.displayPrice?.mode==='range'?{mode:'range',min:rupee(a.displayPrice.minPaise),max:rupee(a.displayPrice.maxPaise)}:null,
   profilePhoto:a.profilePhoto?.url||'',portfolioPhotos:portfolio.map(i=>i.url),portfolioWatermarked:portfolio.filter(i=>i.watermarked===true).map(i=>i.url),photo:'',days:a.days||[],banned:!!a.banned,featured:a.featured===true,radius:a.radius,years:a.years,bio:a.bio,
   rating:a.ratingCount?Number(a.ratingAvg).toFixed(1):'New',reviews:a.ratingCount||0,slotCount:(a.slots||[]).length};
@@ -669,7 +677,7 @@ async function savePartner(req,res,editing){
  const displayPrice=b.displayPrice===undefined?undefined:b.displayPrice===null?null:{
   mode:b.displayPrice.mode,minPaise:paise(b.displayPrice.min),...(b.displayPrice.mode==='range'?{maxPaise:paise(b.displayPrice.max)}:{})
  };
- const fields={...(displayPrice!==undefined?{displayPrice}:{}),name:b.name,email:b.email,phone:b.phone,bio:b.bio,category:b.category,area:b.area,radius:b.radius,years:b.years,days:b.days,baseLocation:location,slots,profilePhoto,portfolioPhotos,services:b.services.map(([name,p,maxQuantity=1])=>({name,pricePaise:paise(p),maxQuantity,active:true}))};
+ const fields={...(displayPrice!==undefined?{displayPrice}:{}),name:b.name,email:b.email,phone:b.phone,bio:b.bio,category:b.category,area:b.area,radius:b.radius,years:b.years,days:b.days,baseLocation:location,slots,profilePhoto,portfolioPhotos};
  await tx(async session=>{
   if(!categoryUnchanged){
    const category=await col('categories').updateOne({name:b.category,deletedAt:{$exists:false}},{$inc:{assignmentRevision:1}},{session});
@@ -678,13 +686,13 @@ async function savePartner(req,res,editing){
   if(editing){
    const current=await lockArtist(partnerId,session);ensure(current,404,'Partner not found.');
    if(b.idProof!==undefined&&current.identityProof)await queueProofCleanup(current.identityProof,timeNow(),session);
-   await artists().updateOne({id:partnerId},{$set:change({...fields,...(b.idProof!==undefined?{identityProof:newProof}:{})})},{session});
+   await artists().updateOne({id:partnerId},{$set:change({...fields,...withServices(b.services,current.services),...(b.idProof!==undefined?{identityProof:newProof}:{})})},{session});
    await acct().updateOne({id:accountId},{$set:change({name:b.name,email:b.email,phone:b.phone,...(passwordHash?{passwordHash}:{})})},{session});
    if(passwordHash)await col('sessions').deleteMany({userId:accountId},{session});
   }else{
    const partnerNumber=await nextPartnerNumber(db,session);
    await acct().insertOne(stamp({id:accountId,name:b.name,email:b.email,phone:b.phone,passwordHash,role:'partner',artistId:partnerId}),{session});
-   await artists().insertOne(stamp({id:partnerId,accountId,partnerNumber,...fields,...(newProof?{identityProof:newProof}:{}),banned:false,featured:false,ratingAvg:0,ratingCount:0,leaveDates:[]}),{session});
+   await artists().insertOne(stamp({id:partnerId,accountId,partnerNumber,...fields,...withServices(b.services),...(newProof?{identityProof:newProof}:{}),banned:false,featured:false,ratingAvg:0,ratingCount:0,leaveDates:[]}),{session});
   }
   if(newProof)await col('identityProofCleanup').deleteOne({_id:newProof.fileId},{session});
   if(b.idProof!==undefined)await audit(req,newProof?'Saved partner ID proof':'Removed partner ID proof',partnerId,session);

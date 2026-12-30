@@ -14,7 +14,7 @@ const customer={name:'Test Customer',address:longAddress}, order={id:'FYA-000010
    if(url.origin!==base)return r.abort();
    if(url.pathname.startsWith('/api/')){
     const partner=url.searchParams.get('page')?.startsWith('partner-');
-    return r.fulfill({json:{csrf:'fixture',me:partner?{role:'partner',artistId:artist.id,name:artist.name}:null,orders:partner?[order]:[],artists:[artist],categories:[{name:'Makeup',visible:true}],users:[],reviews:[],weeklySlots:{},leaveDates:{},log:[]}});
+    return r.fulfill({json:{csrf:'fixture',me:partner?{role:'partner',artistId:artist.id,name:artist.name}:null,orders:partner?[order]:[],artists:[artist],categories:['Makeup','Mehndi','Nails','Hair'].map(name=>({name,visible:true})),users:[],reviews:[],weeklySlots:{},leaveDates:{},log:[]}});
    }
    const filename=path.join(root,url.pathname), type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp'};
    return fs.existsSync(filename)&&fs.statSync(filename).isFile()?r.fulfill({body:fs.readFileSync(filename),contentType:type[path.extname(filename)]}):r.abort();
@@ -23,11 +23,23 @@ const customer={name:'Test Customer',address:longAddress}, order={id:'FYA-000010
   for(const width of [320,390,1280]){
    await p.setViewportSize({width,height:850});
    const items=p.locator('.hero .trust span');
-   assert.equal(await items.count(),3);
+   assert.equal(await items.count(),4);
+   assert.deepEqual((await items.allTextContents()).map(x=>x.trim()),['Verified artist','Genuine portfolio','At-home service','Choose your time']);
+   assert.equal(await p.locator('.hero .trust').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width<=650?2:4);
    for(const item of await items.all()){
     assert.ok(await item.isVisible());assert.ok(await item.evaluate(el=>{const r=el.getBoundingClientRect(),hero=el.closest('.hero').getBoundingClientRect();return r.left>=hero.left&&r.right<=hero.right&&r.bottom<=hero.bottom;}),'benefit must stay inside hero');
    }
-   if(width===390&&process.env.FYA_SCREENSHOTS)await p.screenshot({path:path.join(process.env.FYA_SCREENSHOTS,'home-mobile-benefits.png')});
+   if(process.env.FYA_SCREENSHOTS)await p.screenshot({path:path.join(process.env.FYA_SCREENSHOTS,'home-benefits-'+width+'.png')});
+  }
+  const hair=p.locator('#home-categories a[href="artists.html?category=Hair"]');
+  await hair.waitFor();
+  for(const width of [320,390,1280]){
+   await p.setViewportSize({width,height:850});
+   await hair.scrollIntoViewIfNeeded();
+   const dimensions=await hair.locator('img').evaluate(async img=>{await img.decode();return {w:img.naturalWidth,h:img.naturalHeight,src:img.currentSrc};});
+   assert.match(dimensions.src,/category-hair(?:-400)?\.webp$/);
+   assert.ok(dimensions.w>0&&dimensions.h>0);
+   if(process.env.FYA_SCREENSHOTS)await p.locator('#home-categories').screenshot({path:path.join(process.env.FYA_SCREENSHOTS,'category-grid-'+width+'.png')});
   }
   for(const page of ['partner-orders.html','partner-order.html?id='+order.id]){
    await p.setViewportSize({width:390,height:850});
